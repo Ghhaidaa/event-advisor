@@ -46,6 +46,7 @@ const fake = http.createServer((req, res) => {
     if (p === '/v2/oauth/token/') return j({ access_token: 'tok', expires_in: 7200 });
     if (p === '/v2/research/video/query/') return j({ data: { videos: [{ id: 555, video_description: 'اختبار: فيديو #وسم', create_time: T, username: 'creator', comment_count: 1, like_count: 3 }] }, error: { code: 'ok' } });
     if (p === '/v2/research/video/comment/list/') return j({ data: { comments: [{ id: 9, text: 'اختبار: تعليق', create_time: T, like_count: 1 }] } });
+    if (p === '/v1/messages' && req.headers.authorization === 'Bearer xonly') return j({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, 401);
     if (p === '/v1/messages' && JSON.parse(body).tools) {
       const R = 'https://ok.example/page';
       return j({ stop_reason: 'end_turn', content: [

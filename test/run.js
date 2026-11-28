@@ -52,6 +52,9 @@ const fake = require('./fake-upstream');
     assert.strictEqual(t.json.status, 'ok', id + ': ' + JSON.stringify(t.json));
   }
   console.log('✓ /api/test لكل المصادر');
+  { const old = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'xonly';
+    const ai2 = require('../lib/ai'); const r = await ai2.complete('hi', { maxTokens: 5 }); assert.strictEqual(r.text, 'تمام');
+    process.env.ANTHROPIC_API_KEY = old; console.log('✓ مفتاح Anthropic: Bearer ثم x-api-key عند الرفض'); }
 
   /* اكتشاف الفعالية من الاسم فقط */
   const d = await call('/api/discover', { name: 'بوليفارد وورلد' });
