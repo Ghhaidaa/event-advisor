@@ -397,7 +397,7 @@ function timeAgo(iso){if(!iso)return '—';const m=Math.round((Date.now()-Date.p
 const ST={ok:['يعمل','pur'],error:['فشل','bad'],not_configured:['غير مضاف',''],running:['جارٍ الاتصال…','gold']};
 function syncPayload(){
  const e=E(),p=profile(),split=s=>String(s||'').split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean);
- return {name:e.name,location:p.location,placeId:p.placeId||null,dataId:p.dataId||null,placeName:p.placeName||'',lat:p.lat??null,lng:p.lng??null,mapsUrl:p.mapsUrl,hashtags:split(p.hashtags),names:e.names.slice(0,5),accounts:{x:split(p.x),tiktok:split(p.tiktok)},from:p.from||null,to:p.to||null};
+ return {name:e.name,keywords:split(p.keywords),location:p.location,placeId:p.placeId||null,dataId:p.dataId||null,placeName:p.placeName||'',lat:p.lat??null,lng:p.lng??null,mapsUrl:p.mapsUrl,hashtags:split(p.hashtags),names:e.names.slice(0,5),accounts:{x:split(p.x),tiktok:split(p.tiktok)},from:p.from||null,to:p.to||null};
 }
 async function testSource(id){
  const e=E();profile();e.tests[id]={status:'running'};renderData();
@@ -474,7 +474,8 @@ function renderData(){
   (UP.newEv?'':'<button class="btn sm" type="button" data-act="newEvOpen">+ فعالية جديدة</button>')+(!e.builtin?'<button class="btn sm" type="button" data-act="delEv">حذف هذي الفعالية</button>':'')+
   '<div class="seg" role="group" aria-label="حالة الفعالية"><button type="button" data-act="mode" data-v="live" class="'+(m==='live'?'on':'')+'">قائمة</button><button type="button" data-act="mode" data-v="ended" class="'+(m==='ended'?'on':'')+'">انتهت</button></div></div>';
  if(UP.newEv)h+='<div class="namebox"><label for="nvName">'+spark(18)+'وش اسم فعاليتكم؟</label><div class="nrow"><input type="text" id="nvName" autocomplete="off" placeholder="مثال: ونتر وندرلاند الرياض"><button class="btn pri" type="button" data-act="newEv">'+spark(16,'#fff')+'ابدأ</button></div>'+
-  '<p class="small">بس الاسم. الوكيل يدوّر على المكان والحسابات الرسمية والوسوم ويسحب الآراء بنفسه، وإذا لقى أكثر من فعالية بنفس الاسم يسألكم.</p>'+(Object.keys(S.events).length>1||e.builtin?'<button class="btn sm ghost" type="button" data-act="newEvClose">إلغاء</button>':'')+'</div>';
+  '<label class="fld kwf">كلمات بحث إضافية <span class="small">(اختياري، توسّع الوصول)</span><input type="text" id="nvKw" autocomplete="off" placeholder="مثال: Winter Wonderland، ونتر وندرلاند، #ونتر_وندرلاند"></label>'+
+  '<p class="small">بس الاسم يكفي. الوكيل يدوّر على المكان والحسابات الرسمية والوسوم ويسحب الآراء بنفسه، وإذا لقى أكثر من فعالية بنفس الاسم يسألكم.</p>'+(Object.keys(S.events).length>1||e.builtin?'<button class="btn sm ghost" type="button" data-act="newEvClose">إلغاء</button>':'')+'</div>';
  h+=discoveryCard();
  h+='<div class="side2"><div class="panel"><h3>البيانات الحالية</h3><div class="ql">'+
   '<div><span><b>'+ORIGIN.live+'</b><div class="small">'+(ls?'آخر سحب '+esc(timeAgo(ls.at)):'من المصادر اللي لقاها الوكيل')+'</div></span><span class="n">'+fmt(org.live)+'</span></div>'+
@@ -499,6 +500,7 @@ function renderData(){
   '<label class="fld">الموقع<input type="text" data-pf="location" value="'+esc(p.location)+'"></label>'+
   '<label class="fld">المنطقة الإدارية<select data-pf="region"><option value="">—</option>'+geaRegions().map(r=>opt(r,r,geaRegion())).join('')+'</select></label>'+
   '<label class="fld">رابط قوقل ماب<input type="text" data-pf="mapsUrl" value="'+esc(p.mapsUrl)+'" dir="ltr"></label>'+
+  '<label class="fld">كلمات بحث إضافية<input type="text" data-pf="keywords" value="'+esc(p.keywords||'')+'" placeholder="أسماء أخرى، أماكن، وسوم"></label>'+
   '<label class="fld">الوسوم<input type="text" data-pf="hashtags" value="'+esc(p.hashtags)+'"></label>'+
   '<label class="fld">حسابات X<input type="text" data-pf="x" value="'+esc(p.x)+'" dir="ltr"></label>'+
   '<label class="fld">حسابات تيك توك<input type="text" data-pf="tiktok" value="'+esc(p.tiktok)+'" dir="ltr"></label>'+
@@ -551,7 +553,7 @@ async function startAgent(place,noPlace){
  if(!API.ok){e.discovery={status:'offline',at:new Date().toISOString(),query:e.name,steps:[],evidence:{}};save();render();return}
  DISC={running:true,name:e.name};discOverlay();
  try{
-  const out=await apiFetch('api/discover',place?{name:e.name,place}:noPlace?{name:e.name,noPlace:true}:{name:e.name});
+  const kws=splitL(profile().keywords),out=await apiFetch('api/discover',Object.assign({name:e.name,keywords:kws},place?{place}:noPlace?{noPlace:true}:{}));
   DISC={running:false,name:e.name,out};
   if(out.status==='ambiguous'){discOverlay();return}
   applyDiscovery(e,out);save();discOverlay();
@@ -567,6 +569,7 @@ function discoveryCard(){
  if(p.placeName||p.placeId)rows.push(['المكان في قوقل ماب',lnk(p.placeName||p.location,'place')+(p.location&&p.placeName?'<div class="small">'+esc(p.location)+'</div>':''),src('place')]);
  else if(p.location)rows.push(['الموقع',esc(p.location),src('location')]);
  if(p.region)rows.push(['المنطقة',esc(p.region),'']);
+ const kwl=splitL(p.keywords);if(kwl.length)rows.push(['كلمات البحث',kwl.map(k=>'<span class="tagv"><bdi>'+esc(k)+'</bdi></span>').join(' '),chip('منكم','')]);
  const hs=splitL(p.hashtags);if(hs.length)rows.push(['الوسوم',hs.map(h=>{const x=(ev.hashtags||[]).find(o=>o.value===h);return '<span class="tagv">'+(x&&x.url?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener"><bdi>'+esc(h)+'</bdi></a>':'<bdi>'+esc(h)+'</bdi>')+(x&&x.posts?'<small> · '+x.posts+' منشورات في X</small>':'')+'</span>'}).join(' '),'']);
  [['x','حسابات X'],['tiktok','حسابات تيك توك'],['instagram','حسابات إنستقرام']].forEach(([k,l])=>{const a=splitL(p[k]);if(a.length)rows.push([l,a.map(v=>'<span class="tagv" dir="ltr">'+lnk(v.replace(/^@/,''),k).replace(/^/,'@')+'</span>').join(' '),src(k)])});
  if(p.season&&p.season.from)rows.push(['الموسم حسب المصادر',esc(dAr(p.season.from)+(p.season.to?' ← '+dAr(p.season.to):'')),src('season')]);
@@ -1081,7 +1084,7 @@ const ACT={
  newEv:()=>{const nm=($('nvName').value||'').trim().replace(/\s+/g,' ');if(nm.length<2){toast('اكتبوا اسم الفعالية.');$('nvName').focus();return}
   const same=Object.keys(S.events).find(k=>S.events[k].name.trim().toLowerCase()===nm.toLowerCase());
   if(same){S.cur=same;UP.newEv=false;S.ui=Object.assign({},UI0,{tab:'data'});save();render();toast('«'+nm+'» موجودة عندكم من قبل. فتحناها.');return}
-  const id='e'+Date.now().toString(36);S.events[id]=newEvent(nm,[nm],false);S.cur=id;S.ui=Object.assign({},UI0,{tab:'data'});UP.newEv=false;save();render();startAgent()},
+  const kw=(($('nvKw')||{}).value||'').trim(),id='e'+Date.now().toString(36);S.events[id]=newEvent(nm,[nm],false);if(kw)S.events[id].profile.keywords=kw;S.cur=id;S.ui=Object.assign({},UI0,{tab:'data'});UP.newEv=false;save();render();startAgent()},
  agent:()=>startAgent(),
  noPlace:()=>{DISC=null;startAgent(null,true)},
  pwRetry:()=>{const v=(($('pwRun')||{}).value||'').trim();if(!v){toast('اكتبوا كلمة المرور.');return}try{sessionStorage.setItem('ea-pw',v)}catch(e){}
@@ -1113,7 +1116,7 @@ document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='supDocs')UP.d
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('over')});
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.remove('over');addFiles([...((e.dataTransfer&&e.dataTransfer.files)||[])])}});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return}if(e.key==='Enter'&&e.target.id==='nvName'){e.preventDefault();ACT.newEv();return}if(e.key==='Enter'&&e.target.id==='pwRun'){e.preventDefault();ACT.pwRetry();return}if(e.key!=='Escape')return;if($('run').classList.contains('on')){if(DISC){if(!DISC.running)ACT.discClose();return}if(SYNC){if(!SYNC.running)ACT.syncClose()}else runDone();return}if($('modal').classList.contains('on'))closeModal();else if(D){D=null;renderDrawer()}else if($('chat').classList.contains('on'))setChat(false)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return}if(e.key==='Enter'&&(e.target.id==='nvName'||e.target.id==='nvKw')){e.preventDefault();ACT.newEv();return}if(e.key==='Enter'&&e.target.id==='pwRun'){e.preventDefault();ACT.pwRetry();return}if(e.key!=='Escape')return;if($('run').classList.contains('on')){if(DISC){if(!DISC.running)ACT.discClose();return}if(SYNC){if(!SYNC.running)ACT.syncClose()}else runDone();return}if($('modal').classList.contains('on'))closeModal();else if(D){D=null;renderDrawer()}else if($('chat').classList.contains('on'))setChat(false)});
 $('scrim').addEventListener('click',()=>{D=null;renderDrawer()});
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 $('fab').addEventListener('click',()=>setChat(true));

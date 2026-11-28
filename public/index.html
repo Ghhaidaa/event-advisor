@@ -334,7 +334,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--pur)}
 .evbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 16px}.evbar select{min-width:200px}
 .namebox{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:30px 30px 24px;margin-bottom:18px}
 .namebox>svg{position:absolute;inset-inline-start:-40px;top:-40px;opacity:.5;pointer-events:none}
-.namebox label{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;margin-bottom:14px;position:relative}
+.namebox>label:first-child{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;margin-bottom:14px;position:relative}
 .namebox .nrow{display:flex;gap:10px;position:relative}
 .namebox input{flex:1;font-size:20px;padding:16px 18px;border-radius:16px;border:1.5px solid var(--lav2);background:var(--bg);min-width:0}
 .namebox input:focus{border-color:var(--pur);background:#fff;outline:none;box-shadow:0 0 0 4px var(--purbg)}
@@ -355,6 +355,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--pur)}
 @media (max-width:640px){.namebox{padding:22px 18px}.namebox .nrow{flex-direction:column}.facts2>div{grid-template-columns:1fr;gap:2px}}
 .docm{display:inline-flex;align-items:center;gap:5px;color:var(--gold2);background:var(--goldbg);border-radius:99px;padding:1px 10px}
 .pwbox{display:flex;gap:10px;align-items:end;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:14px 0}.pwbox .fld{flex:1 1 240px}
+.namebox .kwf{position:relative;margin-top:14px;display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:500;color:var(--ink)}.namebox .kwf input{width:100%;font-size:16px;padding:12px 14px;flex:none}
 </style>
 </head>
 <body>

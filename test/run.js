@@ -89,6 +89,12 @@ const fake = require('./fake-upstream');
   const cd = await call('/api/collect', { event: { name: 'بوليفارد وورلد', placeId: 'ChIJTEST123456' }, sources: ['google_places'] });
   assert.strictEqual(cd.json.results[0].count, 2, 'السحب يستخدم المكان المكتشف مباشرة');
   console.log('✓ السحب يستخدم ما اكتشفه الوكيل بدون رابط');
+  const kw = await call('/api/collect', { event: { name: 'ونتر وندرلاند', keywords: ['منطقة الثلج'], dataId: '0xabc:0xdef', accounts: { x: ['someone'] } }, sources: ['serpapi_maps', 'serpapi_web'] });
+  const kb = Object.fromEntries(kw.json.results.map(r => [r.source, r]));
+  assert.ok(kb.serpapi_maps.rows.some(r => r.text === 'منطقة الثلج زحمة'), 'مكان إضافي من كلمات البحث'); assert.strictEqual(kb.serpapi_maps.meta.extraPlaces.length, 1, 'المكان البعيد ما يطابق');
+  const w = kb.serpapi_web.rows; assert.ok(w.some(r => r.platform === 'x' && r.official && r.date && /…$/.test(r.text))); assert.ok(w.some(r => r.extId.startsWith('rd:')));
+  assert.ok(!w.some(r => /WinterWonderSA/.test(r.url)), 'صفحات الحسابات مو آراء');
+  console.log('✓ كلمات البحث: أماكن إضافية في قوقل ماب، ومنشورات X وريديت من بحث قوقل');
 
   const c = await call('/api/collect', { event: { name: 'Boulevard World', mapsUrl: 'https://www.google.com/maps/place/X/@24.7,46.6,17z', hashtags: '#وسم', accounts: { x: '@OfficialAcc', tiktok: '@creator' }, from: '2025-11-01', to: '2026-11-30' } });
   assert.strictEqual(c.status, 200);
