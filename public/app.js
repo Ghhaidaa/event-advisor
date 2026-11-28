@@ -381,7 +381,7 @@ async function apiFetch(path,body){
 }
 async function checkApi(){
  try{const r=await fetch('api/health',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;
-  API={ok:true,checked:true,auth:!!j.auth,sources:j.sources||[],ai:!!(j.ai&&j.ai.configured),version:j.version};
+  API={ok:true,checked:true,auth:!!j.auth,sources:(j.sources||[]).concat([{id:'ai',label:'Anthropic (البحث في الويب والذكاء الاصطناعي)',platform:'ai',configured:!!(j.ai&&j.ai.configured),keyShape:j.ai&&j.ai.keyShape}]),ai:!!(j.ai&&j.ai.configured),version:j.version};
   if(API.ai&&!SAMPLE){SAMPLE=serverSample();chatModeTxt()}
  }catch(e){API={ok:false,checked:true,auth:false,sources:[],ai:false}}
  render();
@@ -406,7 +406,7 @@ async function testSource(id){
  save();renderData();
 }
 function syncOverlay(){
- const el=$('run'),srcs=API.sources.filter(s=>s.configured);
+ const el=$('run'),srcs=API.sources.filter(s=>s.configured&&s.id!=='ai');
  const res=SYNC&&SYNC.out?SYNC.out.results:null;
  const line=s=>{const r=res&&res.find(x=>x.source===s.id),st=r?r.status:'running',lab=ST[st]||ST.error;
   return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?IC.bars('#6945F5'):IC.warn('#D64A3A'))+'</span><span><b>'+esc(s.label)+'</b><span>'+esc(r?(r.message+(r.meta&&r.meta.note?' '+r.meta.note:'')):'نطلب الآراء من المصدر…')+'</span></span><span class="num">'+(r?fmt(r.count):'')+'</span></div>'};
@@ -420,7 +420,7 @@ async function doSync(){
  if(!API.ok||SYNC&&SYNC.running)return;
  const e=E(),p=profile(),payload=syncPayload();
  if(!payload.name&&!payload.mapsUrl){toast('أضيفوا اسم الفعالية أو رابط قوقل ماب.');return}
- if(!API.sources.some(s=>s.configured)){toast('ما فيه أي مصدر مضاف في إعدادات الخادم.');return}
+ if(!API.sources.some(s=>s.configured&&s.id!=='ai')){toast('ما فيه أي مصدر مضاف في إعدادات الخادم.');return}
  SYNC={running:true};syncOverlay();
  try{
   const out=await apiFetch('api/collect',{event:payload});
@@ -459,7 +459,7 @@ function qualityLines(){
 }
 function srcRow(s){
  const t=(E().tests||{})[s.id],st=!s.configured?'not_configured':t?t.status:null,lab=st?ST[st]:['لم يُختبر بعد','gold'];
- return '<div><span><b>'+esc(s.label)+'</b><div class="small">'+esc(!s.configured?'أضيفوا مفتاحه في إعدادات الخادم (راجعوا دليل التشغيل).':t?(t.message||'')+(t.at?' · '+timeAgo(t.at):''):'اضغطوا «اختبار» للتأكد أن المفتاح يعمل مع الخدمة الحقيقية.')+'</div></span><span class="row" style="gap:6px;flex-wrap:nowrap">'+chip(lab[0],lab[1])+(s.configured?'<button class="btn sm" type="button" data-act="testSrc" data-id="'+s.id+'"'+(st==='running'?' disabled':'')+'>اختبار</button>':'')+'</span></div>';
+ return '<div><span><b>'+esc(s.label)+'</b>'+(s.keyShape==='unexpected'?'<div class="small" style="color:var(--bad)">شكل المفتاح المحفوظ غير معتاد: مفاتيح Anthropic تبدأ بـ sk-ant-. غالبًا انلصق شي ثاني أو المفتاح ناقص.</div>':'')+'<div class="small">'+esc(!s.configured?'أضيفوا مفتاحه في إعدادات الخادم (راجعوا دليل التشغيل).':t?(t.message||'')+(t.at?' · '+timeAgo(t.at):''):'اضغطوا «اختبار» للتأكد أن المفتاح يعمل مع الخدمة الحقيقية.')+'</div></span><span class="row" style="gap:6px;flex-wrap:nowrap">'+chip(lab[0],lab[1])+(s.configured?'<button class="btn sm" type="button" data-act="testSrc" data-id="'+s.id+'"'+(st==='running'?' disabled':'')+'>اختبار</button>':'')+'</span></div>';
 }
 function syncHistory(){
  const s=E().syncs||[];if(!s.length)return '<p class="small">ما سويتوا أي سحب لهذي الفعالية بعد.</p>';
@@ -555,7 +555,7 @@ async function startAgent(place,noPlace){
   DISC={running:false,name:e.name,out};
   if(out.status==='ambiguous'){discOverlay();return}
   applyDiscovery(e,out);save();discOverlay();
-  const hasSrc=API.sources.some(s=>s.configured);
+  const hasSrc=API.sources.some(s=>s.configured&&s.id!=='ai');
   if(hasSrc&&out.status!=='unavailable')setTimeout(()=>{if(DISC&&!DISC.running){DISC=null;doSync()}},1100);
  }catch(err){DISC={running:false,name:e.name,place:place||null,noPlace:!!noPlace,auth:err.code==='auth',error:err.message};discOverlay()}
 }

@@ -76,7 +76,7 @@ function limited(req, bucket, max, windowMs) {
 async function api(req, res, url) {
   const p = url.pathname;
   if (p === '/api/health' && req.method === 'GET') {
-    return send(res, 200, { ok: true, version: VERSION, auth: !!String(process.env.APP_PASSWORD || '').trim(), sources: status(), ai: { configured: ai.configured() }, time: new Date().toISOString() });
+    return send(res, 200, { ok: true, version: VERSION, auth: !!String(process.env.APP_PASSWORD || '').trim(), sources: status(), ai: { configured: ai.configured(), keyShape: ai.configured() ? (/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(String(process.env.ANTHROPIC_API_KEY || '')) ? 'ok' : 'unexpected') : null }, time: new Date().toISOString() });
   }
   if (!authorized(req)) return send(res, 401, { error: 'كلمة المرور غير صحيحة.', code: 'unauthorized' });
 
