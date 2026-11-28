@@ -20,6 +20,9 @@ const crypto = require('crypto');
   }
 })();
 
+/* نشيل المسافات والأسطر الزايدة من المفاتيح (تصير كثير وقت اللصق في لوحة الاستضافة) */
+for (const k of Object.keys(process.env)) if (/(_KEY|_TOKEN|_SECRET|PASSWORD|_MODEL)$/.test(k) && typeof process.env[k] === 'string') process.env[k] = process.env[k].trim();
+
 const { collectAll, testProvider, status, PROVIDERS } = require('./lib/collect');
 const { discover } = require('./lib/discover');
 const ai = require('./lib/ai');
@@ -100,7 +103,7 @@ async function api(req, res, url) {
   if (p === '/api/discover' && req.method === 'POST') {
     if (limited(req, 'discover', 8, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
     const b = await readBody(req);
-    try { return send(res, 200, await discover(b.name, { place: b.place || null })); }
+    try { return send(res, 200, await discover(b.name, { place: b.place || null, noPlace: !!b.noPlace })); }
     catch (e) { return send(res, e.code === 'bad_request' ? 400 : 502, { error: e.message, code: e.code }); }
   }
   if (p === '/api/ai' && req.method === 'POST') {

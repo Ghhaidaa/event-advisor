@@ -68,6 +68,10 @@ const fake = require('./fake-upstream');
   const chosen = await call('/api/discover', { name: 'موسم', place: amb.json.candidates[1] });
   assert.strictEqual(chosen.json.status, 'found'); assert.strictEqual(chosen.json.profile.placeId, 'ChIJBBBBBBBBBB');
   assert.strictEqual((await call('/api/discover', { name: '' })).status, 400);
+  const cf = await call('/api/discover', { name: 'ونتروندرلاند الرياض' });
+  assert.strictEqual(cf.json.status, 'ambiguous'); assert.strictEqual(cf.json.confirm, true, 'اسم المكان ما يطابق: يطلب تأكيد');
+  const np = await call('/api/discover', { name: 'ونتروندرلاند الرياض', noPlace: true });
+  assert.strictEqual(np.json.status, 'found'); assert.ok(!np.json.profile.placeId);
   console.log('✓ /api/discover: يكتشف المكان والحسابات والوسوم بمصادرها، ويسأل عند التشابه');
 
   const cd = await call('/api/collect', { event: { name: 'بوليفارد وورلد', placeId: 'ChIJTEST123456' }, sources: ['google_places'] });

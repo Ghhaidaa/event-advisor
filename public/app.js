@@ -538,26 +538,26 @@ function discOverlay(){
  const line=([id,lab])=>{const s=d&&d.steps.find(x=>x.id===id),st=s?s.status:run?'running':'not_configured',L=DST[st]||DST.error;
   return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?spark(22):st==='error'?IC.warn('#D64A3A'):IC.bubble('#6945F5'))+'</span><span><b>'+esc(lab)+'</b><span>'+esc(s?s.message:run?'الوكيل يبحث الحين…':'')+'</span></span><span class="num">'+chip(L[0],L[1])+'</span></div>'};
  const fail=DISC&&DISC.error&&!d;
- let h='<div class="runin"><div class="row" style="gap:14px">'+(run?think(52):logo(52))+'<div><h2 id="runT">'+(fail?(DISC.auth?'نحتاج كلمة مرور الموقع':'ما قدرنا نكمّل'):run?'الوكيل يتعرف على «'+esc(DISC.name)+'»':amb?'أي فعالية تقصدون؟':'تعرّفنا على الفعالية')+'</h2><p class="lead">'+(fail?(DISC.auth?'بعدها يكمّل الوكيل البحث عن «'+esc(DISC.name)+'» على طول.':''):run?'يدوّر على مكانها وحساباتها الرسمية ووسومها. ما تحتاجون تسوون شي.':amb?'لقينا أكثر من نتيجة بنفس الاسم. اختاروا المقصودة ونكمّل.':'كل معلومة تحت جايّة من مصدر حقيقي. الحين نسحب آراء الزوار.')+'</p></div></div>';
+ let h='<div class="runin"><div class="row" style="gap:14px">'+(run?think(52):logo(52))+'<div><h2 id="runT">'+(fail?(DISC.auth?'نحتاج كلمة مرور الموقع':'ما قدرنا نكمّل'):run?'الوكيل يتعرف على «'+esc(DISC.name)+'»':amb?(d.confirm?'هل هذا مكان «'+esc(DISC.name)+'»؟':'أي فعالية تقصدون؟'):'تعرّفنا على الفعالية')+'</h2><p class="lead">'+(fail?(DISC.auth?'بعدها يكمّل الوكيل البحث عن «'+esc(DISC.name)+'» على طول.':''):run?'يدوّر على مكانها وحساباتها الرسمية ووسومها. ما تحتاجون تسوون شي.':amb?(d.confirm?'قوقل ماب رجّع مكان اسمه يختلف عن اسم الفعالية. إذا هو مكانها اختاروه، وإذا لا كمّلوا بدونه.':'لقينا أكثر من نتيجة بنفس الاسم. اختاروا المقصودة ونكمّل.'):'كل معلومة تحت جايّة من مصدر حقيقي. الحين نسحب آراء الزوار.')+'</p></div></div>';
  if(fail){h+=(DISC.auth?pwInline():'<div class="note bad">'+esc(DISC.error)+'</div>')+'<div class="row"><button class="btn sm" type="button" data-act="discClose">إغلاق</button></div></div>';el.innerHTML=h;el.classList.add('on');setTimeout(()=>{try{$('pwRun').focus()}catch(x){}},30);return}
  h+='<div class="rsteps">'+DSTEP.filter(([id])=>!(amb&&id!=='place'&&!(d.steps||[]).some(s=>s.id===id))).map(line).join('')+'</div>';
- if(amb)h+='<div class="cands">'+d.candidates.map((c,i)=>'<button type="button" class="cand" data-act="pickCand" data-i="'+i+'"><b>'+esc(c.name)+'</b><span>'+esc(c.address||'')+'</span>'+(c.reviews?'<span class="small">'+fmt(c.reviews)+' تقييمًا في قوقل ماب</span>':'')+'</button>').join('')+'</div>';
+ if(amb)h+='<div class="cands">'+d.candidates.map((c,i)=>'<button type="button" class="cand" data-act="pickCand" data-i="'+i+'"><b>'+esc(c.name)+'</b><span>'+esc(c.address||'')+'</span>'+(c.reviews?'<span class="small">'+fmt(c.reviews)+' تقييمًا في قوقل ماب</span>':'')+'</button>').join('')+'</div><div class="row"><button class="btn" type="button" data-act="noPlace">ولا واحد منها، كمّلوا بدون مكان</button></div>';
  if(DISC&&DISC.error)h+='<div class="note bad">'+esc(DISC.error)+'</div>';
  h+='<div class="row">'+(!run?'<button class="btn sm" type="button" data-act="discClose">إغلاق</button>':'')+'</div></div>';
  el.innerHTML=h;el.classList.add('on');
 }
-async function startAgent(place){
+async function startAgent(place,noPlace){
  const e=E();
  if(!API.ok){e.discovery={status:'offline',at:new Date().toISOString(),query:e.name,steps:[],evidence:{}};save();render();return}
  DISC={running:true,name:e.name};discOverlay();
  try{
-  const out=await apiFetch('api/discover',place?{name:e.name,place}:{name:e.name});
+  const out=await apiFetch('api/discover',place?{name:e.name,place}:noPlace?{name:e.name,noPlace:true}:{name:e.name});
   DISC={running:false,name:e.name,out};
   if(out.status==='ambiguous'){discOverlay();return}
   applyDiscovery(e,out);save();discOverlay();
   const hasSrc=API.sources.some(s=>s.configured);
   if(hasSrc&&out.status!=='unavailable')setTimeout(()=>{if(DISC&&!DISC.running){DISC=null;doSync()}},1100);
- }catch(err){DISC={running:false,name:e.name,place:place||null,auth:err.code==='auth',error:err.message};discOverlay()}
+ }catch(err){DISC={running:false,name:e.name,place:place||null,noPlace:!!noPlace,auth:err.code==='auth',error:err.message};discOverlay()}
 }
 function discoveryCard(){
  const e=E(),p=profile(),d=e.discovery;
@@ -1083,8 +1083,9 @@ const ACT={
   if(same){S.cur=same;UP.newEv=false;S.ui=Object.assign({},UI0,{tab:'data'});save();render();toast('«'+nm+'» موجودة عندكم من قبل. فتحناها.');return}
   const id='e'+Date.now().toString(36);S.events[id]=newEvent(nm,[nm],false);S.cur=id;S.ui=Object.assign({},UI0,{tab:'data'});UP.newEv=false;save();render();startAgent()},
  agent:()=>startAgent(),
+ noPlace:()=>{DISC=null;startAgent(null,true)},
  pwRetry:()=>{const v=(($('pwRun')||{}).value||'').trim();if(!v){toast('اكتبوا كلمة المرور.');return}try{sessionStorage.setItem('ea-pw',v)}catch(e){}
-  if(DISC){const pl=DISC.place;DISC=null;startAgent(pl)}else if(SYNC){SYNC=null;doSync()}},
+  if(DISC){const pl=DISC.place,np=DISC.noPlace;DISC=null;startAgent(pl,np)}else if(SYNC){SYNC=null;doSync()}},
  newFromHome:()=>{UP.newEv=true;go('data')},
  pickCand:t=>{const c=DISC&&DISC.out&&DISC.out.candidates[+t.dataset.i];if(!c)return;if(c.placeId||c.dataId)startAgent(c);else{const e=E();e.names=[c.name].concat(e.names.filter(n=>n!==c.name));if(c.address)profile().location=c.address;e.discovery={status:'found',at:new Date().toISOString(),query:e.name,steps:DISC.out.steps,evidence:DISC.out.evidence||{}};save();DISC=null;doSync()}},
  discClose:()=>{$('run').classList.remove('on');$('run').innerHTML='';DISC=null;render()},
