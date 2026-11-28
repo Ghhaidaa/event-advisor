@@ -371,7 +371,7 @@ function renderDecisions(){
 let API={ok:false,checked:false,auth:false,sources:[],ai:false},SYNC=null;
 const SRC_PLAT={google_places:'gmaps',serpapi_maps:'gmaps',x_recent:'x',tiktok_research:'tiktok'};
 const ORIGIN={live:'مسحوب تلقائيًا',historical:'بيانات تاريخية',manual:'إضافة يدوية'};
-function apiHeaders(){const h={'Content-Type':'application/json'};try{const pw=sessionStorage.getItem('ea-pw');if(pw)h['x-app-password']=pw}catch(e){}return h}
+function apiHeaders(){const h={'Content-Type':'application/json'};try{const pw=sessionStorage.getItem('ea-pw');if(pw)h['x-app-password']=encodeURIComponent(pw.trim())}catch(e){}return h}
 async function apiFetch(path,body){
  const r=await fetch(path,{method:body?'POST':'GET',headers:apiHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});
  const j=await r.json().catch(()=>({}));
@@ -1044,7 +1044,7 @@ const ACT={
  syncDone:()=>{$('run').classList.remove('on');$('run').innerHTML='';const a=SYNC&&SYNC.added;SYNC=null;S.ui.origin='all';S.ui.period='all';save();if(a)runAnalysis('results');else render()},
  syncClose:()=>{$('run').classList.remove('on');$('run').innerHTML='';SYNC=null;render()},
  testSrc:t=>testSource(t.dataset.id),
- pwSave:()=>{const v=($('pwIn')||{}).value||'';try{sessionStorage.setItem('ea-pw',v)}catch(e){}closeModal();toast('تم. جرّبوا العملية مرة ثانية.')},
+ pwSave:()=>{const v=(($('pwIn')||{}).value||'').trim();try{sessionStorage.setItem('ea-pw',v)}catch(e){}closeModal();toast('تم. جرّبوا العملية مرة ثانية.')},
  mode:t=>{E().status=t.dataset.v;save();render();toast(t.dataset.v==='live'?'التوصيات الحين: تحسينات تنفذونها خلال أيام.':'التوصيات الحين: للموسم القادم.')},
  clearF:()=>{S.ui.period='all';S.ui.plat='all';S.ui.area='all';S.ui.origin='all';save();render()},
  area:t=>{S.ui.area=t.dataset.id;go('results');toast('نعرض: '+areaName(t.dataset.id)+'.')},

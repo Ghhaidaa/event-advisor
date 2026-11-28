@@ -50,9 +50,11 @@ function readBody(req, limit = 1024 * 1024) {
 
 /* حماية اختيارية بكلمة مرور حتى لا يستهلك غيركم رصيد المفاتيح */
 function authorized(req) {
-  const pw = process.env.APP_PASSWORD;
+  const pw = String(process.env.APP_PASSWORD || '').trim();
   if (!pw) return true;
-  const got = String(req.headers['x-app-password'] || '');
+  let got = String(req.headers['x-app-password'] || '');
+  try { got = decodeURIComponent(got); } catch (e) {}
+  got = got.trim();
   const a = crypto.createHash('sha256').update(got).digest();
   const b = crypto.createHash('sha256').update(pw).digest();
   return crypto.timingSafeEqual(a, b);
@@ -71,7 +73,7 @@ function limited(req, bucket, max, windowMs) {
 async function api(req, res, url) {
   const p = url.pathname;
   if (p === '/api/health' && req.method === 'GET') {
-    return send(res, 200, { ok: true, version: VERSION, auth: !!process.env.APP_PASSWORD, sources: status(), ai: { configured: ai.configured() }, time: new Date().toISOString() });
+    return send(res, 200, { ok: true, version: VERSION, auth: !!String(process.env.APP_PASSWORD || '').trim(), sources: status(), ai: { configured: ai.configured() }, time: new Date().toISOString() });
   }
   if (!authorized(req)) return send(res, 401, { error: 'كلمة المرور غير صحيحة.', code: 'unauthorized' });
 
