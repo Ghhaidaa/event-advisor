@@ -1,0 +1,13 @@
+{
+  "name": "event-advisor",
+  "version": "1.0.0",
+  "description": "مستشار الفعالية: وكيل يسحب آراء الزوار تلقائيًا ويحللها ويحوّلها لقرارات",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node scripts/check-sources.js",
+    "test": "node test/run.js"
+  }
+}

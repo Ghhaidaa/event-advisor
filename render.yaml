@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: event-advisor
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: "node server.js"
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_PASSWORD
+        sync: false
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: SERPAPI_MAX_PAGES
+        value: "5"
+      - key: X_BEARER_TOKEN
+        sync: false
+      - key: X_MAX_PAGES
+        value: "2"
+      - key: TIKTOK_CLIENT_KEY
+        sync: false
+      - key: TIKTOK_CLIENT_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: WEB_SEARCH_MAX_USES
+        value: "5"

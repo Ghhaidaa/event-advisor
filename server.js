@@ -1,0 +1,151 @@
+'use strict';
+/* خادم مستشار الفعالية — Node.js 18+ بدون أي مكتبات خارجية.
+   يقدّم الواجهة من public/، ويوفّر واجهات /api للسحب التلقائي والذكاء الاصطناعي.
+   كل المفاتيح تُقرأ من متغيرات البيئة ولا تُرسل للمتصفح أبدًا. */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+/* قراءة ملف .env محليًا (على الاستضافة تُضبط المتغيرات من لوحة التحكم) */
+(function loadEnv() {
+  const f = path.join(__dirname, '.env');
+  if (!fs.existsSync(f)) return;
+  for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (!m || line.trim().startsWith('#')) continue;
+    let v = m[2];
+    if (/^".*"$|^'.*'$/.test(v)) v = v.slice(1, -1);
+    if (process.env[m[1]] === undefined) process.env[m[1]] = v;
+  }
+})();
+
+const { collectAll, testProvider, status, PROVIDERS } = require('./lib/collect');
+const { discover } = require('./lib/discover');
+const ai = require('./lib/ai');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC = path.join(__dirname, 'public');
+const VERSION = '1.0.0';
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+
+function send(res, code, obj, extra) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extra || {}));
+  res.end(body);
+}
+
+function readBody(req, limit = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('الطلب كبير جدًا'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      const t = Buffer.concat(chunks).toString('utf8');
+      if (!t) return resolve({});
+      try { resolve(JSON.parse(t)); } catch { reject(Object.assign(new Error('JSON غير صالح'), { status: 400 })); }
+    });
+    req.on('error', reject);
+  });
+}
+
+/* حماية اختيارية بكلمة مرور حتى لا يستهلك غيركم رصيد المفاتيح */
+function authorized(req) {
+  const pw = process.env.APP_PASSWORD;
+  if (!pw) return true;
+  const got = String(req.headers['x-app-password'] || '');
+  const a = crypto.createHash('sha256').update(got).digest();
+  const b = crypto.createHash('sha256').update(pw).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+/* حد بسيط للطلبات لكل عنوان IP */
+const hits = new Map();
+function limited(req, bucket, max, windowMs) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const k = bucket + ':' + ip, now = Date.now();
+  const arr = (hits.get(k) || []).filter(t => now - t < windowMs);
+  arr.push(now); hits.set(k, arr);
+  return arr.length > max;
+}
+
+async function api(req, res, url) {
+  const p = url.pathname;
+  if (p === '/api/health' && req.method === 'GET') {
+    return send(res, 200, { ok: true, version: VERSION, auth: !!process.env.APP_PASSWORD, sources: status(), ai: { configured: ai.configured() }, time: new Date().toISOString() });
+  }
+  if (!authorized(req)) return send(res, 401, { error: 'كلمة المرور غير صحيحة.', code: 'unauthorized' });
+
+  if (p === '/api/test' && req.method === 'POST') {
+    if (limited(req, 'test', 20, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.' });
+    const b = await readBody(req);
+    if (b.source === 'ai') {
+      if (!ai.configured()) return send(res, 200, { id: 'ai', status: 'not_configured', message: 'المفتاح غير مضاف في إعدادات الخادم.' });
+      try { const r = await ai.test(); return send(res, 200, { id: 'ai', status: 'ok', message: r.message, testedAt: new Date().toISOString() }); }
+      catch (e) { return send(res, 200, { id: 'ai', status: 'error', message: e.message, testedAt: new Date().toISOString() }); }
+    }
+    return send(res, 200, await testProvider(String(b.source || '')));
+  }
+
+  if (p === '/api/collect' && req.method === 'POST') {
+    if (limited(req, 'collect', 6, 60000)) return send(res, 429, { error: 'طلبات سحب كثيرة، انتظروا دقيقة.' });
+    const b = await readBody(req);
+    if (!b.event || !(b.event.name || b.event.mapsUrl)) return send(res, 400, { error: 'أضيفوا اسم الفعالية أو رابط قوقل ماب.' });
+    const ids = Array.isArray(b.sources) ? b.sources.filter(id => PROVIDERS.some(x => x.id === id)) : null;
+    const out = await collectAll(b.event, ids);
+    return send(res, 200, out);
+  }
+
+  if (p === '/api/discover' && req.method === 'POST') {
+    if (limited(req, 'discover', 8, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
+    const b = await readBody(req);
+    try { return send(res, 200, await discover(b.name, { place: b.place || null })); }
+    catch (e) { return send(res, e.code === 'bad_request' ? 400 : 502, { error: e.message, code: e.code }); }
+  }
+  if (p === '/api/ai' && req.method === 'POST') {
+    if (!ai.configured()) return send(res, 503, { error: 'الذكاء الاصطناعي غير مفعّل في الخادم.', code: 'not_configured' });
+    if (limited(req, 'ai', 40, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
+    const b = await readBody(req, 2 * 1024 * 1024);
+    try { return send(res, 200, await ai.complete(b.messages || b.prompt, { maxTokens: b.maxTokens, system: b.system })); }
+    catch (e) { return send(res, e.status === 429 ? 429 : 502, { error: e.message, code: e.code }); }
+  }
+  return send(res, 404, { error: 'مسار غير موجود.' });
+}
+
+function serveStatic(req, res, url) {
+  let rel = decodeURIComponent(url.pathname);
+  if (rel === '/' || !path.extname(rel)) rel = '/index.html';
+  const file = path.normalize(path.join(PUBLIC, rel));
+  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('غير موجود'); }
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
+      'Cache-Control': rel === '/index.html' ? 'no-cache' : 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin'
+    });
+    res.end(data);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    serveStatic(req, res, url);
+  } catch (e) {
+    console.error('[server]', e && e.message);
+    if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'خطأ داخلي في الخادم.' });
+  }
+});
+
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`مستشار الفعالية يعمل على http://localhost:${PORT}`);
+    for (const s of status()) console.log(`  ${s.configured ? '✓' : '·'} ${s.label}${s.configured ? '' : ' (غير مضاف)'}`);
+    console.log(`  ${ai.configured() ? '✓' : '·'} الذكاء الاصطناعي${ai.configured() ? '' : ' (غير مضاف)'}`);
+    if (!process.env.APP_PASSWORD) console.log('  تنبيه: APP_PASSWORD غير مضاف، أي شخص يعرف الرابط يقدر يستهلك رصيد المفاتيح.');
+  });
+}
+module.exports = server;

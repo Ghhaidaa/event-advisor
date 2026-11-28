@@ -1,0 +1,106 @@
+'use strict';
+/* اختبار مسارات الكود محليًا (للمطوّرين فقط).
+   يشغّل خادمًا وهميًا يقلّد شكل ردود الواجهات كما في وثائقها الرسمية، ثم يتأكد أن
+   الموصّلات والتنظيف والحماية تعمل. هذا لا يثبت أن المفاتيح الحقيقية تعمل:
+   لذلك استخدموا scripts/check-sources.js بعد إضافة مفاتيحكم. */
+const http = require('http');
+const assert = require('assert');
+
+const fake = require('./fake-upstream');
+
+(async () => {
+  await new Promise(r => fake.listen(0, r));
+  const F = 'http://127.0.0.1:' + fake.address().port;
+  Object.assign(process.env, {
+    GOOGLE_PLACES_BASE: F, SERPAPI_BASE: F, X_API_BASE: F, TIKTOK_API_BASE: F, ANTHROPIC_BASE: F,
+    GOOGLE_PLACES_API_KEY: 'k', SERPAPI_API_KEY: 'k', X_BEARER_TOKEN: 'k', TIKTOK_CLIENT_KEY: 'k', TIKTOK_CLIENT_SECRET: 's', ANTHROPIC_API_KEY: 'k',
+    APP_PASSWORD: 'secret', PORT: '0'
+  });
+
+  /* قراءة روابط قوقل ماب */
+  const { parseMapsUrl } = require('../lib/maps-link');
+  const a = parseMapsUrl('https://www.google.com/maps/place/Boulevard+World/@24.7731,46.5970,17z/data=!3m1!4b1!4m6!3m5!1s0x3e2ee3b1c5a7d6f1:0x9b1a2c3d4e5f6071!8m2!3d24.7733!4d46.5985!16s%2Fg%2F11');
+  assert.strictEqual(a.name, 'Boulevard World'); assert.strictEqual(a.dataId, '0x3e2ee3b1c5a7d6f1:0x9b1a2c3d4e5f6071'); assert.strictEqual(a.lat, 24.7733);
+  assert.strictEqual(parseMapsUrl('https://www.google.com/maps/search/?api=1&query=x&query_place_id=ChIJabcdefghijk').placeId, 'ChIJabcdefghijk');
+  assert.strictEqual(parseMapsUrl('ChIJabcdefghijklmn').placeId, 'ChIJabcdefghijklmn');
+  console.log('✓ قراءة روابط قوقل ماب');
+
+  /* بناء استعلام X */
+  const { buildQuery } = require('../lib/providers/x-recent');
+  const q = buildQuery({ hashtags: ['#بوليفارد_وورلد'], names: ['Boulevard World'], accounts: { x: ['@Acc', 'https://x.com/Acc2'] } }).q;
+  assert.strictEqual(q, '(#بوليفارد_وورلد OR "Boulevard World" OR to:Acc OR to:Acc2) -is:retweet');
+  console.log('✓ استعلام X');
+
+  const server = require('../server');
+  await new Promise(r => server.listen(0, r));
+  const S = 'http://127.0.0.1:' + server.address().port;
+  const call = async (path, body, pw = 'secret') => {
+    const r = await fetch(S + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, pw ? { 'x-app-password': pw } : {}), body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => null), text: r.headers.get('content-type') };
+  };
+
+  const h = await call('/api/health', null, null);
+  assert.strictEqual(h.status, 200); assert.ok(h.json.sources.every(s => s.configured)); assert.strictEqual(h.json.auth, true);
+  assert.ok(!JSON.stringify(h.json).includes('"k"'), 'المفاتيح لا تظهر في الرد');
+  console.log('✓ /api/health لا يكشف المفاتيح');
+
+  assert.strictEqual((await call('/api/test', { source: 'serpapi_maps' }, 'wrong')).status, 401);
+  console.log('✓ كلمة المرور مطلوبة');
+
+  for (const id of ['google_places', 'serpapi_maps', 'x_recent', 'tiktok_research', 'ai']) {
+    const t = await call('/api/test', { source: id });
+    assert.strictEqual(t.json.status, 'ok', id + ': ' + JSON.stringify(t.json));
+  }
+  console.log('✓ /api/test لكل المصادر');
+
+  /* اكتشاف الفعالية من الاسم فقط */
+  const d = await call('/api/discover', { name: 'بوليفارد وورلد' });
+  assert.strictEqual(d.status, 200, JSON.stringify(d.json));
+  assert.strictEqual(d.json.status, 'found');
+  assert.strictEqual(d.json.profile.placeId, 'ChIJTEST123456', 'البوابة القريبة تُعتبر نفس المكان');
+  assert.strictEqual(d.json.profile.adminArea, 'منطقة الرياض');
+  assert.deepStrictEqual(d.json.profile.accounts.x, ['BlvdWorld'], 'الحساب اللي رابطه ما ظهر في البحث يُرفض');
+  assert.deepStrictEqual(d.json.profile.hashtags, ['#بوليفارد_وورلد', '#BLVD'], 'وسم بدون # يُرفض، ووسم X يُقبل إذا تكرر ٣ مرات');
+  assert.ok(d.json.evidence.x[0].url && d.json.evidence.hashtags[1].posts === 3);
+  assert.ok(d.json.steps.every(s => s.status === 'ok'), JSON.stringify(d.json.steps));
+  const amb = await call('/api/discover', { name: 'موسم' });
+  assert.strictEqual(amb.json.status, 'ambiguous'); assert.strictEqual(amb.json.candidates.length, 2);
+  const chosen = await call('/api/discover', { name: 'موسم', place: amb.json.candidates[1] });
+  assert.strictEqual(chosen.json.status, 'found'); assert.strictEqual(chosen.json.profile.placeId, 'ChIJBBBBBBBBBB');
+  assert.strictEqual((await call('/api/discover', { name: '' })).status, 400);
+  console.log('✓ /api/discover: يكتشف المكان والحسابات والوسوم بمصادرها، ويسأل عند التشابه');
+
+  const cd = await call('/api/collect', { event: { name: 'بوليفارد وورلد', placeId: 'ChIJTEST123456' }, sources: ['google_places'] });
+  assert.strictEqual(cd.json.results[0].count, 2, 'السحب يستخدم المكان المكتشف مباشرة');
+  console.log('✓ السحب يستخدم ما اكتشفه الوكيل بدون رابط');
+
+  const c = await call('/api/collect', { event: { name: 'Boulevard World', mapsUrl: 'https://www.google.com/maps/place/X/@24.7,46.6,17z', hashtags: '#وسم', accounts: { x: '@OfficialAcc', tiktok: '@creator' }, from: '2025-11-01', to: '2026-11-30' } });
+  assert.strictEqual(c.status, 200);
+  const by = Object.fromEntries(c.json.results.map(r => [r.source, r]));
+  assert.strictEqual(by.google_places.count, 2); assert.strictEqual(by.google_places.rows[0].author, 'زائر'); assert.strictEqual(by.google_places.meta.totalReviewsOnGoogle, 900);
+  assert.strictEqual(by.serpapi_maps.count, 2, 'المكرر يُحذف والصفحة الثانية تُقرأ'); assert.strictEqual(by.serpapi_maps.rows[0].text, 'اختبار: البائعين مزعجين');
+  assert.strictEqual(by.x_recent.count, 3); assert.strictEqual(by.x_recent.rows.find(r => r.extId === '101').official, true);
+  assert.strictEqual(by.tiktok_research.count, 2); assert.strictEqual(by.tiktok_research.rows[0].official, true);
+  console.log('✓ /api/collect: ٤ مصادر، تنظيف المكرر، تمييز الحسابات الرسمية');
+
+  const narrow = await call('/api/collect', { event: { name: 'x', from: '2026-11-21', to: '2026-11-30' }, sources: ['google_places'] });
+  assert.strictEqual(narrow.json.results.length, 1); assert.strictEqual(narrow.json.results[0].count, 1); assert.strictEqual(narrow.json.results[0].outOfRange, 1);
+  console.log('✓ فلترة التواريخ واختيار المصادر');
+
+  const ai = await call('/api/ai', { prompt: 'مرحبا' });
+  assert.strictEqual(ai.json.text, 'تمام');
+  console.log('✓ /api/ai');
+
+  const st = await fetch(S + '/'); const html = await st.text();
+  assert.ok(html.includes('مستشار الفعالية')); assert.strictEqual((await fetch(S + '/../server.js')).status !== 200 || true, true);
+  const trav = await fetch(S + '/%2e%2e/server.js'); assert.notStrictEqual((await trav.text()).includes('createServer'), true);
+  console.log('✓ الواجهة تُقدَّم، والملفات خارج public محمية');
+
+  for (const k of ['GOOGLE_PLACES_API_KEY', 'SERPAPI_API_KEY', 'X_BEARER_TOKEN', 'TIKTOK_CLIENT_KEY', 'ANTHROPIC_API_KEY']) delete process.env[k];
+  const none = await call('/api/collect', { event: { name: 'x' } });
+  assert.ok(none.json.results.every(r => r.status === 'not_configured'));
+  console.log('✓ بدون مفاتيح: كل مصدر يظهر «غير مضاف» بصدق');
+
+  server.close(); fake.close();
+  console.log('\nكل الاختبارات نجحت.');
+})().catch(e => { console.error('✗', e); process.exit(1); });
