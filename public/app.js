@@ -369,7 +369,7 @@ function renderDecisions(){
 
 /* ================= الربط بالخادم: الصحة، كلمة المرور، السحب التلقائي ================= */
 let API={ok:false,checked:false,auth:false,sources:[],ai:false},SYNC=null;
-const SRC_PLAT={google_places:'gmaps',serpapi_maps:'gmaps',x_recent:'x',tiktok_research:'tiktok'};
+const SRC_PLAT={google_places:'gmaps',serpapi_maps:'gmaps',x_recent:'x',tiktok_research:'tiktok',serpapi_youtube:'other'};
 const ORIGIN={live:'مسحوب تلقائيًا',historical:'بيانات تاريخية',manual:'إضافة يدوية'};
 function apiHeaders(){const h={'Content-Type':'application/json'};try{const pw=sessionStorage.getItem('ea-pw');if(pw)h['x-app-password']=encodeURIComponent(pw.trim())}catch(e){}return h}
 async function apiFetch(path,body){

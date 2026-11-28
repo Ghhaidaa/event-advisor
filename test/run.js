@@ -94,6 +94,9 @@ const fake = require('./fake-upstream');
   assert.ok(kb.serpapi_maps.rows.some(r => r.text === 'منطقة الثلج زحمة'), 'مكان إضافي من كلمات البحث'); assert.strictEqual(kb.serpapi_maps.meta.extraPlaces.length, 1, 'المكان البعيد ما يطابق');
   const w = kb.serpapi_web.rows; assert.ok(w.some(r => r.platform === 'x' && r.official && r.date && /…$/.test(r.text))); assert.ok(w.some(r => r.extId.startsWith('rd:')));
   assert.ok(!w.some(r => /WinterWonderSA/.test(r.url)), 'صفحات الحسابات مو آراء');
+  const yt = (await call('/api/collect', { event: { name: 'ونتر وندرلاند' }, sources: ['serpapi_youtube'] })).json.results[0];
+  assert.strictEqual(yt.status, 'ok', JSON.stringify(yt)); assert.strictEqual(yt.rows.length, 1); assert.match(yt.rows[0].url, /lc=c1/); assert.ok(yt.rows[0].date);
+  console.log('✓ يوتيوب: تعليقات الفيديوهات اللي عنوانها يطابق الفعالية بس');
   console.log('✓ كلمات البحث: أماكن إضافية في قوقل ماب، ومنشورات X وريديت من بحث قوقل');
 
   const c = await call('/api/collect', { event: { name: 'Boulevard World', mapsUrl: 'https://www.google.com/maps/place/X/@24.7,46.6,17z', hashtags: '#وسم', accounts: { x: '@OfficialAcc', tiktok: '@creator' }, from: '2025-11-01', to: '2026-11-30' } });
