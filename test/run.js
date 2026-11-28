@@ -75,6 +75,15 @@ const fake = require('./fake-upstream');
   assert.strictEqual(cf.json.status, 'ambiguous'); assert.strictEqual(cf.json.confirm, true, 'اسم المكان ما يطابق: يطلب تأكيد');
   const np = await call('/api/discover', { name: 'ونتروندرلاند الرياض', noPlace: true });
   assert.strictEqual(np.json.status, 'found'); assert.ok(!np.json.profile.placeId);
+  { const old = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'nocredit';
+    const { discover } = require('../lib/discover'); const g = await discover('ونتر وندرلاند', { noPlace: true });
+    const web = g.steps.find(s => s.id === 'web');
+    assert.strictEqual(web.status, 'ok', JSON.stringify(web)); assert.match(web.message, /رصيد/);
+    assert.deepStrictEqual(g.profile.accounts.x, ['WinterWonderSA'], 'منشورات الأشخاص ما تنحسب حسابات');
+    assert.deepStrictEqual(g.profile.accounts.tiktok, ['winterwonderlandsa']);
+    assert.ok(g.profile.hashtags.includes('#ونتر_وندرلاند') && !g.profile.hashtags.includes('#عابر'));
+    assert.ok(g.profile.names.includes('Winter Wonderland Riyadh'));
+    process.env.ANTHROPIC_API_KEY = old; console.log('✓ بديل مجاني: بحث قوقل عن طريق SerpApi لما Anthropic ما يشتغل'); }
   console.log('✓ /api/discover: يكتشف المكان والحسابات والوسوم بمصادرها، ويسأل عند التشابه');
 
   const cd = await call('/api/collect', { event: { name: 'بوليفارد وورلد', placeId: 'ChIJTEST123456' }, sources: ['google_places'] });

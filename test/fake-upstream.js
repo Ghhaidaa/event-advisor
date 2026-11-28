@@ -20,6 +20,12 @@ const fake = http.createServer((req, res) => {
     if (p === '/v1/places/ChIJTEST123456') return j({ id: 'ChIJTEST123456', displayName: { text: 'مكان اختبار' }, rating: 4.1, userRatingCount: 900, googleMapsUri: 'https://maps.google.com/?cid=1',
       reviews: [{ name: 'places/ChIJTEST123456/reviews/r1', rating: 2, originalText: { text: 'اختبار: الطابور طويل مره' }, publishTime: '2026-11-20T10:00:00Z', authorAttribution: { displayName: 'زائر' }, googleMapsUri: 'https://www.google.com/maps/reviews/r1' },
                 { name: 'places/ChIJTEST123456/reviews/r2', rating: 5, text: { text: 'test: great food' }, publishTime: '2026-11-21T10:00:00Z' }] });
+    if (p === '/search.json' && u.searchParams.get('engine') === 'google') return j({ organic_results: [
+      { link: 'https://x.com/WinterWonderSA', title: 'Winter Wonderland (@WinterWonderSA) / X', snippet: 'الحساب الرسمي #ونتر_وندرلاند' },
+      { link: 'https://x.com/someone/status/1', title: 'منشور', snippet: 'رحت #ونتر_وندرلاند' },
+      { link: 'https://www.tiktok.com/@winterwonderlandsa', title: 'TikTok', snippet: '' },
+      { link: 'https://www.instagram.com/p/xyz/', title: 'post', snippet: '#عابر' }], knowledge_graph: { title: 'Winter Wonderland Riyadh' } });
+    if (p === '/v1/messages' && (req.headers.authorization === 'Bearer nocredit' || req.headers['x-api-key'] === 'nocredit')) return j({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }, 400);
     if (p === '/search.json' && u.searchParams.get('engine') === 'google_maps' && !u.searchParams.get('ll')) return j({ local_results: [{ title: 'ونتر وندرلاند', address: 'الرياض', place_id: 'ChIJWINTER00001', data_id: '0xabc:0xdef', gps_coordinates: { latitude: 24.7, longitude: 46.7 }, reviews: 12000, rating: 4.2 }] });
     if (p === '/search.json' && u.searchParams.get('engine') === 'google_maps') { assert.ok(u.searchParams.get('ll')); return j({ place_results: { title: 'مكان اختبار', data_id: '0xabc:0xdef' } }); }
     if (p === '/account.json') return j({ plan_name: 'Free Plan', total_searches_left: 240 });
