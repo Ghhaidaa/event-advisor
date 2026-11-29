@@ -166,7 +166,7 @@ function renderHome(){
   '<div class="wrap"><div class="how"><div><span class="ic">'+IC.bubble('#6945F5')+'</span><span><h3>١ · اكتبوا اسم الفعالية</h3><p>بدون روابط ولا وسوم ولا ملفات. الوكيل يسألكم بس إذا فيه أكثر من فعالية بنفس الاسم.</p></span></div>'+
   '<div><span class="ic">'+IC.bars('#6945F5')+'</span><span><h3>٢ · الوكيل يبحث ويسحب ويحلل</h3><p>يلقى المصادر، يسحب الآراء الحقيقية، ينظفها، ويكتشف المتكرر في ١٥ جانبًا مثل الانتظار والأسعار والسلامة.</p></span></div>'+
   '<div><span class="ic">'+spark(26)+'</span><span><h3>٣ · تاخذون القرار</h3><p>توصيات مرتبة: وش تسوون، مين ينفذ، ومتى، وكيف تقيسون النجاح.</p></span></div></div>'+
-  '<div class="need"><div><h2>وش تحتاجون عشان تبدأون؟</h2><ul><li>اسم الفعالية. بس.</li><li>كل معلومة يلقاها الوكيل تظهر مع مصدرها، وإذا مصدر ما توفر يقول لكم بوضوح.</li><li>اختياري: تقارير داخلية مثل استبيانات الرضا أو تقارير التشغيل، يضمّها الوكيل للتحليل.</li></ul>'+
+  '<div class="need"><div><h2>وش تحتاجون عشان تبدأون؟</h2><ul><li>اسم الفعالية. بس.</li><li>كل معلومة يلقاها الوكيل تظهر مع مصدرها، وإذا مصدر ما توفر يقول لكم بوضوح.</li><li>اختياري: تقارير داخلية مثل استبيانات الرضا أو تقارير التشغيل، يضمّها الوكيل للتحليل.</li></ul><button class="btn sm ghost" type="button" data-act="privacy" style="padding-inline:0">عن البيانات والخصوصية ←</button>'+
   '<div class="row" style="margin-top:18px"><button class="btn pri" type="button" data-act="newFromHome">ابدأوا الحين</button>'+(has?'<button class="btn" type="button" data-act="go" data-v="results">شوفوا النتائج الحالية</button>':'')+'</div></div>'+
   (f?'<div><div class="small" style="margin-bottom:8px">في بيانات «'+esc(ev)+'» الحالية</div><div class="facts">'+f.map(x=>'<div class="fact"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div></div>':'<div class="fact"><b>٠</b><span>آراء لهذي الفعالية حتى الآن</span></div>')+'</div></div>';
 }
@@ -431,7 +431,7 @@ async function doSync(){
   for(const r of out.results){
    for(const x of r.rows||[]){
     const id='live:'+r.source+':'+x.extId;
-    const row={id,text:x.text,url:/^https:\/\//.test(x.url||'')?x.url:'',date:x.date||null,period:seasonOf(x.date)||('مزامنة '+dAr(at.slice(0,10))),platform:SRC_PLAT[r.source]||x.platform||'other',stars:x.stars??null,kind:x.kind||'comment',official:!!x.official,author:x.author||null,likes:x.likes||0,origin:'live',source:r.source,syncedAt:at,needName:false};
+    const row={id,text:x.text,url:/^https:\/\//.test(x.url||'')?x.url:'',date:x.date||null,period:seasonOf(x.date)||('مزامنة '+dAr(at.slice(0,10))),platform:SRC_PLAT[r.source]||x.platform||'other',stars:x.stars??null,kind:x.kind||'comment',official:!!x.official,author:null,likes:x.likes||0,origin:'live',source:r.source,syncedAt:at,needName:false};
     if(idx.has(id)){e.rows[idx.get(id)]=row;updated++}else{idx.set(id,e.rows.length);e.rows.push(row);added++}
    }
   }
@@ -846,7 +846,7 @@ async function aiRun(){
 function itemCard(it){
  const link=/^https:\/\//.test(it.url||'')?'<a href="'+esc(it.url)+'" target="_blank" rel="noopener noreferrer">فتح المصدر</a>':'';
  return '<div class="ev"><div class="chips">'+chip(PLAT[it.platform])+chip((ORIGIN[it.origin]||ORIGIN.manual)+(it.origin==='live'&&it.syncedAt?' · '+dAr(it.syncedAt.slice(0,10)):''),it.origin==='live'?'pur':'')+(it.date?chip(dAr(it.date)):chip(plabel(it.period)))+(it.stars?chip(it.stars+' من 5'):'')+(it.trunc?chip('النص مقطوع','warn'):'')+chip(LSRC[it.labelSrc])+'</div>'+
-  '<div class="tx'+(isEn(it.text)?' en':'')+'">'+esc(it.text)+'</div>'+(it.author?'<div class="small">'+esc((it.platform==='gmaps'?'تقييم من ':'')+it.author)+(it.platform==='gmaps'&&it.origin==='live'?' · عبر قوقل ماب':'')+'</div>':'')+'<div class="chips">'+labelLine(it)+'</div>'+
+  '<div class="tx'+(isEn(it.text)?' en':'')+'">'+esc(it.text)+'</div>'+(it.platform==='gmaps'&&it.origin==='live'?'<div class="small">تقييم عبر قوقل ماب</div>':'')+'<div class="chips">'+labelLine(it)+'</div>'+
   '<div class="row">'+link+'<button class="btn sm" type="button" data-act="fix" data-id="'+esc(it.id)+'">التصنيف غلط؟</button></div>'+
   (EDIT&&EDIT.id===it.id&&EDIT.where==='d'?editorHTML(it,'d'):'')+'</div>';
 }
@@ -1162,6 +1162,13 @@ const ACT={
   if(same){S.cur=same;UP.newEv=false;S.ui=Object.assign({},UI0,{tab:'data'});save();render();toast('«'+nm+'» موجودة عندكم من قبل. فتحناها.');return}
   const kw=(($('nvKw')||{}).value||'').trim(),id='e'+Date.now().toString(36);S.events[id]=newEvent(nm,[nm],false);if(kw)S.events[id].profile.keywords=kw;S.cur=id;S.ui=Object.assign({},UI0,{tab:'data'});UP.newEv=false;save();render();startAgent()},
  agent:()=>startAgent(),
+ privacy:()=>openModal('عن البيانات والخصوصية','<div class="stack small" style="gap:10px;line-height:1.9">'+
+  '<p><b>من وين تجي الآراء؟</b> من مصادر عامة فقط: تقييمات قوقل ماب، وبحث قوقل، وتعليقات يوتيوب (عن طريق SerpApi)، وX وتيك توك من واجهاتهم الرسمية إذا كانت مفعّلة. كل رأي يظهر مع تاريخه ورابطه الأصلي.</p>'+
+  '<p><b>ما نعرض أسماء الأشخاص.</b> الخادم يحذف اسم كاتب المراجعة أو المنشور قبل ما يوصل للصفحة، ونعرض النص بس.</p>'+
+  '<p><b>بياناتكم في جهازكم.</b> الفعاليات والمستندات اللي ترفعونها محفوظة في متصفحكم، وما نخزنها في خادمنا. لو مسحتوا بيانات المتصفح تنمسح.</p>'+
+  '<p><b>المساعد الذكي.</b> لما تسألونه، نرسل ملخص التحليل وأمثلة قليلة من الآراء لنموذج الذكاء الاصطناعي (أصل | ASL، أو Gemini من قوقل، أو Claude من Anthropic). في خطة Gemini المجانية قد تستخدم قوقل البيانات لتحسين خدماتها، فلا ترفعون مستندات فيها بيانات شخصية أو سرية.</p>'+
+  '<p><b>حد يومي.</b> الموقع مجاني، وفيه حد يومي لعدد مرات السحب والمساعد للجميع، عشان يكفي الرصيد.</p>'+
+  '<p><b>حدود التحليل.</b> الآراء المنشورة ما تمثل كل الزوار، والأرقام تساعد في القرار وما تغني عن متابعة الواقع.</p></div>','<button class="btn" type="button" data-act="mClose">تمام</button>'),
  statSel:t=>{S.ui.stat=t.dataset.v;save();renderResults()},
  statView:t=>{S.ui.statView=t.dataset.v;save();renderResults()},
  noPlace:()=>{DISC=null;startAgent(null,true)},

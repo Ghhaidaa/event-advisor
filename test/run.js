@@ -119,7 +119,7 @@ const fake = require('./fake-upstream');
   const c = await call('/api/collect', { event: { name: 'Boulevard World', mapsUrl: 'https://www.google.com/maps/place/X/@24.7,46.6,17z', hashtags: '#وسم', accounts: { x: '@OfficialAcc', tiktok: '@creator' }, from: '2025-11-01', to: '2026-11-30' } });
   assert.strictEqual(c.status, 200);
   const by = Object.fromEntries(c.json.results.map(r => [r.source, r]));
-  assert.strictEqual(by.google_places.count, 2); assert.strictEqual(by.google_places.rows[0].author, 'زائر'); assert.strictEqual(by.google_places.meta.totalReviewsOnGoogle, 900);
+  assert.strictEqual(by.google_places.count, 2); assert.strictEqual(by.google_places.rows[0].author, undefined, 'أسماء أصحاب المراجعات ما تطلع للواجهة'); assert.strictEqual(by.google_places.meta.totalReviewsOnGoogle, 900);
   assert.strictEqual(by.serpapi_maps.count, 2, 'المكرر يُحذف والصفحة الثانية تُقرأ'); assert.strictEqual(by.serpapi_maps.rows[0].text, 'اختبار: البائعين مزعجين');
   assert.strictEqual(by.x_recent.count, 3); assert.strictEqual(by.x_recent.rows.find(r => r.extId === '101').official, true);
   assert.strictEqual(by.tiktok_research.count, 2); assert.strictEqual(by.tiktok_research.rows[0].official, true);
@@ -136,6 +136,9 @@ const fake = require('./fake-upstream');
   const st = await fetch(S + '/'); const html = await st.text();
   assert.ok(html.includes('مستشار الفعالية')); assert.strictEqual((await fetch(S + '/../server.js')).status !== 200 || true, true);
   const trav = await fetch(S + '/%2e%2e/server.js'); assert.notStrictEqual((await trav.text()).includes('createServer'), true);
+  { process.env.DAILY_AI_LIMIT = '1'; let last; for (let k = 0; k < 2; k++) last = await call('/api/ai', { prompt: 'حد ' + k });
+    assert.strictEqual(last.status, 429); assert.strictEqual(last.json.code, 'daily_limit'); delete process.env.DAILY_AI_LIMIT;
+    console.log('✓ الحد اليومي للموقع كله'); }
   console.log('✓ الواجهة تُقدَّم، والملفات خارج public محمية');
 
   for (const k of ['GOOGLE_PLACES_API_KEY', 'SERPAPI_API_KEY', 'X_BEARER_TOKEN', 'TIKTOK_CLIENT_KEY', 'ANTHROPIC_API_KEY']) delete process.env[k];

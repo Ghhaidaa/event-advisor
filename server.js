@@ -63,6 +63,18 @@ function authorized(req) {
   return crypto.timingSafeEqual(a, b);
 }
 
+/* حد يومي للموقع كله (لكل الزوار مع بعض) عشان الرصيد المجاني ما يخلص فجأة لما يكون الموقع عام.
+   DAILY_COLLECT_LIMIT (افتراضي ١٥ سحب) · DAILY_DISCOVER_LIMIT (٢٠) · DAILY_AI_LIMIT (٣٠٠) · ويتصفّر كل يوم بتوقيت الرياض */
+const daily = { day: '', n: {} };
+function overDaily(bucket) {
+  const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  if (daily.day !== day) { daily.day = day; daily.n = {}; }
+  const max = Number(process.env['DAILY_' + bucket.toUpperCase() + '_LIMIT']) || { collect: 15, discover: 20, ai: 300 }[bucket];
+  daily.n[bucket] = (daily.n[bucket] || 0) + 1;
+  return daily.n[bucket] > max;
+}
+const DAILY_MSG = 'وصل الموقع لحده اليومي من هذي الخدمة عشان نحافظ على الرصيد المجاني. جرّبوا بكرة، أو استخدموا البيانات الموجودة.';
+
 /* حد بسيط للطلبات لكل عنوان IP */
 const hits = new Map();
 function limited(req, bucket, max, windowMs) {
@@ -98,6 +110,7 @@ async function api(req, res, url) {
 
   if (p === '/api/collect' && req.method === 'POST') {
     if (limited(req, 'collect', 6, 60000)) return send(res, 429, { error: 'طلبات سحب كثيرة، انتظروا دقيقة.' });
+    if (overDaily('collect')) return send(res, 429, { error: DAILY_MSG, code: 'daily_limit' });
     const b = await readBody(req);
     if (!b.event || !(b.event.name || b.event.mapsUrl)) return send(res, 400, { error: 'أضيفوا اسم الفعالية أو رابط قوقل ماب.' });
     const ids = Array.isArray(b.sources) ? b.sources.filter(id => PROVIDERS.some(x => x.id === id)) : null;
@@ -107,6 +120,7 @@ async function api(req, res, url) {
 
   if (p === '/api/discover' && req.method === 'POST') {
     if (limited(req, 'discover', 8, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
+    if (overDaily('discover')) return send(res, 429, { error: DAILY_MSG, code: 'daily_limit' });
     const b = await readBody(req);
     try { return send(res, 200, await discover(b.name, { place: b.place || null, noPlace: !!b.noPlace, keywords: b.keywords || [] })); }
     catch (e) { return send(res, e.code === 'bad_request' ? 400 : 502, { error: e.message, code: e.code }); }
@@ -114,6 +128,7 @@ async function api(req, res, url) {
   if (p === '/api/ai' && req.method === 'POST') {
     if (!ai.configured()) return send(res, 503, { error: 'الذكاء الاصطناعي غير مفعّل في الخادم.', code: 'not_configured' });
     if (limited(req, 'ai', 40, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
+    if (overDaily('ai')) return send(res, 429, { error: DAILY_MSG, code: 'daily_limit' });
     const b = await readBody(req, 2 * 1024 * 1024);
     try { return send(res, 200, await ai.complete(b.messages || b.prompt, { maxTokens: b.maxTokens, system: b.system, purpose: b.purpose === 'chat' ? 'chat' : null })); }
     catch (e) { return send(res, e.status === 429 ? 429 : 502, { error: e.message, code: e.code }); }
