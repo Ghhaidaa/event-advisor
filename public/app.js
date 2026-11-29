@@ -1231,7 +1231,7 @@ $('chatForm').addEventListener('submit',e=>{e.preventDefault();chatSend($('chatI
 $('chatChips').innerHTML=['وش أهم شي نسويه؟','وش أكثر ما أزعج الزوار؟','فيه شي عن السلامة؟','قارن بين المنصات','كيف الأسعار؟','أعطني تقرير'].map(q=>'<button class="chipb" type="button" data-act="chip" data-q="'+esc(q)+'">'+esc(q)+'</button>').join('');
 
 /* ================= التشغيل ================= */
-$('logoTop').innerHTML=logo(40);$('logoChat').innerHTML=logo(30);$('logoFab').innerHTML=logo(36);
+$('logoTop').innerHTML='<img src="app-icon.png" alt="" width="40" height="40" style="display:block;border-radius:10px">';$('logoChat').innerHTML=logo(30);$('logoFab').innerHTML=logo(36);
 {const hv=hashToView();if(hv)S.ui.tab=hv;else if(S.ui.tab!=='home')S.ui.tab='home'}
 window.addEventListener('hashchange',()=>{const hv=hashToView();if(hv&&hv!==S.ui.tab){S.ui.tab=hv;render();window.scrollTo({top:0})}});
 render();
