@@ -23,7 +23,7 @@ const fake = http.createServer((req, res) => {
     if (p === '/v1beta/models' && req.method === 'GET') return j({ models: [{ name: 'models/gemini-9-pro-preview', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/embed', supportedGenerationMethods: ['embedContent'] }] });
     if (p.startsWith('/v1beta/models/') && p.endsWith(':generateContent')) {
       assert.strictEqual(req.headers['x-goog-api-key'], 'gk');
-      if (p.includes('gemini-flash-latest')) return j({ error: { code: 404, message: 'model not found' } }, 404);
+      if (p.includes('gemini-flash-lite-latest')) return j({ error: { code: 404, message: 'model not found' } }, 404);
       const b = JSON.parse(body); assert.ok(b.contents[0].parts[0].text);
       return j({ candidates: [{ content: { parts: [{ text: 'تمام من جيميناي' }] } }], modelVersion: p.split('/').pop().split(':')[0] });
     }

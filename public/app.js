@@ -372,8 +372,10 @@ let API={ok:false,checked:false,auth:false,sources:[],ai:false},SYNC=null;
 const SRC_PLAT={google_places:'gmaps',serpapi_maps:'gmaps',x_recent:'x',tiktok_research:'tiktok',serpapi_youtube:'other'};
 const ORIGIN={live:'مسحوب تلقائيًا',historical:'بيانات تاريخية',manual:'إضافة يدوية'};
 function apiHeaders(){const h={'Content-Type':'application/json'};try{const pw=sessionStorage.getItem('ea-pw');if(pw)h['x-app-password']=encodeURIComponent(pw.trim())}catch(e){}return h}
-async function apiFetch(path,body){
- const r=await fetch(path,{method:body?'POST':'GET',headers:apiHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store'});
+async function apiFetch(path,body,timeoutMs){
+ const ac=timeoutMs?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),timeoutMs):null;
+ let r;try{r=await fetch(path,{method:body?'POST':'GET',headers:apiHeaders(),body:body?JSON.stringify(body):undefined,cache:'no-store',signal:ac?ac.signal:undefined})}
+ catch(e){if(e&&e.name==='AbortError')throw Object.assign(new Error('الذكاء الاصطناعي تأخر في الرد'),{code:'timeout'});throw e}finally{if(tm)clearTimeout(tm)}
  const j=await r.json().catch(()=>({}));
  if(r.status===401){if(!$('run').classList.contains('on'))askPassword();throw Object.assign(new Error(j.error||'كلمة المرور مطلوبة'),{code:'auth'})}
  if(!r.ok)throw Object.assign(new Error(j.error||('خطأ '+r.status)),{code:j.code||(r.status===429?'rate_limited':'http'),status:r.status});
@@ -386,7 +388,7 @@ async function checkApi(){
  }catch(e){API={ok:false,checked:true,auth:false,sources:[],ai:false}}
  render();
 }
-function serverSample(){const f=async(input)=>{const j=await apiFetch('api/ai',{messages:typeof input==='string'?[{role:'user',content:input}]:input,maxTokens:2000});return {text:j.text||''}};f.server=true;return f}
+function serverSample(){const f=async(input)=>{const j=await apiFetch('api/ai',{messages:typeof input==='string'?[{role:'user',content:input}]:input,maxTokens:1500},25000);if(!String(j.text||'').trim())throw Object.assign(new Error('رد فاضي'),{code:'empty'});return {text:j.text,provider:j.provider,model:j.model}};f.server=true;return f}
 function askPassword(){
  openModal('كلمة مرور الموقع','<p>هذا الموقع محمي بكلمة مرور حتى لا يستهلك غيركم رصيد المفاتيح. اكتبوها مرة وحدة لهذي الجلسة.</p><label class="fld">كلمة المرور<input type="text" id="pwIn" autocomplete="current-password" style="-webkit-text-security:disc"></label>','<button class="btn pri" type="button" data-act="pwSave">دخول</button>');
  setTimeout(()=>{try{$('pwIn').focus()}catch(e){}},50);
@@ -1023,7 +1025,7 @@ async function chatSend(q){
  q=String(q||'').trim();if(!q||chatBusy)return;chatBusy=true;$('chatIn').value='';
  chatAdd('u',esc(q));const b=chatAdd('a','<span class="row" style="gap:6px" aria-label="يفكّر">'+think(24)+'<span class="small">يفكّر…</span></span>');
  try{
-  if(SAMPLE){try{await aiAnswer(q,b)}catch(e){CH.pop();if(e&&e.code==='not_granted'){SAMPLE=null;chatModeTxt()}b.innerHTML=ruleAnswer(q)+'<div class="small">(جاوبت بالقواعد لأن الذكاء الاصطناعي ما اشتغل)</div>'}}
+  if(SAMPLE){try{await aiAnswer(q,b)}catch(e){CH.pop();if(e&&e.code==='not_granted'){SAMPLE=null;chatModeTxt()}b.innerHTML=ruleAnswer(q)+'<div class="small">(جاوبت بالقواعد لأن الذكاء الاصطناعي '+(e&&e.code==='timeout'?'تأخر أكثر من ٢٥ ثانية':'ما اشتغل'+(e&&e.message?': '+esc(String(e.message).slice(0,120)):''))+')</div>'}}
   else b.innerHTML=ruleAnswer(q);
  }finally{chatBusy=false;$('chatLog').scrollTop=1e9}
 }
