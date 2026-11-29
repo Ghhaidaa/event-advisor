@@ -21,7 +21,7 @@ const chip=(t,c)=>'<span class="chip'+(c?' '+c:'')+'">'+esc(t)+'</span>';
 const opt=(v,l,cur)=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(l)+'</option>';
 const areaName=id=>(EA.AREAS.find(a=>a.id===id)||{}).name||id;
 const SENT={pos:'إيجابي',neu:'محايد',neg:'سلبي'};
-const LSRC={rules:'تصنيف بالقواعد',ai:'تصنيف بالذكاء الاصطناعي',manual:'مراجعة يدوية'};
+const LSRC={rules:'تصنيف أساسي',ai:'تصنيف ذكي',manual:'مراجعة يدوية'};
 const KIND={review:'تقييم',comment:'تعليق',caption:'عنوان أو نص منشور'};
 const WARN='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3z" fill="currentColor"/><rect x="11" y="9" width="2" height="6" fill="#fff"/><rect x="11" y="16.5" width="2" height="2" fill="#fff"/></svg>';
 let toastT;
@@ -179,7 +179,7 @@ function runAnalysis(then){
  const steps=[
   [IC.bubble('#6945F5'),'قرأنا آراء الزوار',pl?'من '+pl:'من الملفات المضافة',L.total],
   [IC.filter('#6945F5'),'نظّفنا البيانات','استبعدنا '+(L.dup+L.off)+' مكرر أو لا يخص الفعالية، و'+L.official+' منشورًا رسميًا أو إعلانيًا',L.kept],
-  [IC.bars('#6945F5'),'فهمنا المشاعر والجوانب','إيجابي '+A.cur.sent.pos+' · محايد '+A.cur.sent.neu+' · سلبي '+A.cur.sent.neg+(L.src.ai?' · '+L.src.ai+' بالذكاء الاصطناعي':''),A.cur.N],
+  [IC.bars('#6945F5'),'فهمنا المشاعر والجوانب','إيجابي '+A.cur.sent.pos+' · محايد '+A.cur.sent.neu+' · سلبي '+A.cur.sent.neg+(L.src.ai?' · '+L.src.ai+' بالتصنيف الذكي':''),A.cur.N],
   [spark(24),'طلّعنا القرارات',A.recs.length+' توصيات مرتبة و'+A.alerts.length+' تنبيهات عاجلة',A.recs.length+A.alerts.length]];
  const el=$('run');
  el.innerHTML='<div class="runin"><div class="row" style="gap:14px">'+think(52)+'<div><h2 id="runT">خلص التحليل</h2><p class="lead">هذي الخطوات اللي سواها الوكيل على بيانات «'+esc(E().name)+'»، ونتيجة كل خطوة.</p></div></div>'+
@@ -330,7 +330,7 @@ function geaFacts(g){
 }
 function geaNotes(g){const n=['هذي أعداد فعاليات مرخّصة، وليست عدد زوار أو آراء، ولا تقيس رضا الزوار عن فعاليتكم.'];
  g.yrs.forEach(x=>{if(x.q['?'])n.push('في ملف '+x.y+' فيه '+fmt(x.q['?'])+' فعالية خانة الربع فارغة'+(g.reg?' في '+g.reg:'')+'، فما نوزّعها على الأرباع.')});
- n.push('المصدر: الهيئة العامة للترفيه · تقارير الإحصاءات '+GEA_Y().join(' و')+' (ملفات Excel التي رفعها الفريق).');return n}
+ n.push('المصدر: الهيئة العامة للترفيه · تقارير الإحصاءات '+GEA_Y().join(' و')+'.');return n}
 function geaSection(){
  const reg=geaRegion();if(!GEA_Y().length)return '';
  let h='<div class="lane gea"><h3>'+spark(20)+'سياق المنطقة: كم فعالية حولكم؟</h3>';
@@ -371,7 +371,7 @@ function renderDecisions(){
 /* ================= الربط بالخادم: الصحة، كلمة المرور، السحب التلقائي ================= */
 let API={ok:false,checked:false,auth:false,sources:[],ai:false},SYNC=null;
 const SRC_PLAT={google_places:'gmaps',serpapi_maps:'gmaps',x_recent:'x',tiktok_research:'tiktok',serpapi_youtube:'other'};
-const ORIGIN={live:'مسحوب تلقائيًا',historical:'بيانات تاريخية',manual:'إضافة يدوية'};
+const ORIGIN={live:'جمعها الوكيل',historical:'بيانات تاريخية',manual:'إضافة يدوية'};
 function apiHeaders(){const h={'Content-Type':'application/json'};try{const pw=sessionStorage.getItem('ea-pw');if(pw)h['x-app-password']=encodeURIComponent(pw.trim())}catch(e){}return h}
 async function apiFetch(path,body,timeoutMs){
  const ac=timeoutMs?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),timeoutMs):null;
@@ -397,7 +397,20 @@ function askPassword(){
 function profile(){const e=E();e.profile=e.profile||{location:'',mapsUrl:'',hashtags:'',x:'',tiktok:'',from:'',to:''};e.syncs=e.syncs||[];e.tests=e.tests||{};return e.profile}
 const lastSync=()=>{const s=E().syncs||[];return s[s.length-1]||null};
 function timeAgo(iso){if(!iso)return '—';const m=Math.round((Date.now()-Date.parse(iso))/60000);if(m<1)return 'الحين';if(m<60)return 'قبل '+m+' دقيقة';const h=Math.round(m/60);if(h<24)return 'قبل '+h+' ساعة';return dAr(iso.slice(0,10))}
-const ST={ok:['يعمل','pur'],error:['فشل','bad'],not_configured:['غير مضاف',''],running:['جارٍ الاتصال…','gold']};
+const ST={ok:['متاح','pur'],error:['غير متاح حاليًا','bad'],not_configured:['غير متاح',''],running:['جارٍ التحقق…','gold']};
+/* وضع المطوّرين: ?dev=1 في الرابط يعرض التفاصيل التقنية والأخطاء الأصلية. المستخدم العادي يشوف رسائل بسيطة */
+const DEV=(()=>{try{return /[?&]dev=1\b/.test(location.search)||localStorage.getItem('ea-dev')==='1'}catch(e){return false}})();
+const FRIENDLY='تعذر تحميل البيانات حاليًا، يرجى المحاولة مرة أخرى.';
+function friendly(err,fallback){if(err)console.warn('[مستشار الفعالية]',err.code||'',err.status||'',err.message||err);
+ if(DEV&&err&&err.message)return err.message;
+ if(err&&err.code==='daily_limit')return 'وصلنا لحد الاستخدام اليومي. جرّبوا مرة ثانية بكرة.';
+ if(err&&(err.code==='rate_limited'||err.status===429))return 'طلبات كثيرة في وقت قصير، جرّبوا بعد دقيقة.';
+ return fallback||FRIENDLY}
+const SRC_NAME={google_places:'قوقل ماب',serpapi_maps:'قوقل ماب',serpapi_web:'منشورات من الويب',serpapi_youtube:'يوتيوب',x_recent:'X (تويتر)',tiktok_research:'تيك توك'};
+const srcName=s=>DEV?(s.label||s.source||s.id):(SRC_NAME[s.source||s.id]||s.label||'مصدر');
+function resultMsg(r){if(DEV)return (r.message||'')+(r.meta&&r.meta.note?' '+r.meta.note:'');
+ if(r.status==='ok')return r.count?'جبنا '+fmt(r.count)+' رأي':'ما فيه آراء جديدة حاليًا';
+ return 'تعذر الوصول لهذا المصدر حاليًا'}
 function syncPayload(){
  const e=E(),p=profile(),split=s=>String(s||'').split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean);
  return {name:e.name,keywords:split(p.keywords),location:p.location,placeId:p.placeId||null,dataId:p.dataId||null,placeName:p.placeName||'',lat:p.lat??null,lng:p.lng??null,mapsUrl:p.mapsUrl,hashtags:split(p.hashtags),names:e.names.slice(0,5),accounts:{x:split(p.x),tiktok:split(p.tiktok)},from:p.from||null,to:p.to||null};
@@ -405,15 +418,15 @@ function syncPayload(){
 async function testSource(id){
  const e=E();profile();e.tests[id]={status:'running'};renderData();
  try{const r=await apiFetch('api/test',{source:id});e.tests[id]={status:r.status,message:r.message,at:r.testedAt||new Date().toISOString()}}
- catch(err){e.tests[id]={status:'error',message:err.message,at:new Date().toISOString()}}
+ catch(err){e.tests[id]={status:'error',message:friendly(err),at:new Date().toISOString()}}
  save();renderData();
 }
 function syncOverlay(){
  const el=$('run'),srcs=API.sources.filter(s=>s.configured&&s.platform!=='ai');
  const res=SYNC&&SYNC.out?SYNC.out.results:null;
  const line=s=>{const r=res&&res.find(x=>x.source===s.id),st=r?r.status:'running',lab=ST[st]||ST.error;
-  return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?IC.bars('#6945F5'):IC.warn('#D64A3A'))+'</span><span><b>'+esc(s.label)+'</b><span>'+esc(r?(r.message+(r.meta&&r.meta.note?' '+r.meta.note:'')):'نطلب الآراء من المصدر…')+'</span></span><span class="num">'+(r?fmt(r.count):'')+'</span></div>'};
- el.innerHTML='<div class="runin"><div class="row" style="gap:14px">'+(res?logo(52):think(52))+'<div><h2 id="runT">'+(res?'خلص السحب':'نسحب آراء الزوار')+'</h2><p class="lead">'+(res?'هذي نتيجة كل مصدر كما رجعت من الخدمة نفسها.':'الوكيل يتصل بالمصادر المفعّلة الحين. هذي الخطوة تاخذ من ثواني إلى دقيقة.')+'</p></div></div>'+
+  return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?IC.bars('#6945F5'):IC.warn('#D64A3A'))+'</span><span><b>'+esc(srcName(s))+'</b><span>'+esc(r?resultMsg(r):'نجمع الآراء…')+'</span></span><span class="num">'+(r?fmt(r.count):'')+'</span></div>'};
+ el.innerHTML='<div class="runin"><div class="row" style="gap:14px">'+(res?logo(52):think(52))+'<div><h2 id="runT">'+(res?'خلصنا جمع الآراء':'نجمع آراء الزوار')+'</h2><p class="lead">'+(res?'هذي الآراء اللي جبناها من كل مصدر.':'الوكيل يجمع آراء الزوار الحين. هذي الخطوة تاخذ من ثواني إلى دقيقة.')+'</p></div></div>'+
   '<div class="rsteps">'+srcs.map(line).join('')+'</div>'+
   (SYNC&&SYNC.error?(SYNC.auth?pwInline():'<div class="note bad">'+esc(SYNC.error)+'</div>'):'')+
   '<div class="row">'+(res?'<button class="btn pri" type="button" id="runGo" data-act="syncDone">'+spark(16)+(SYNC.added?'حلّلوا الآراء الجديدة ('+fmt(SYNC.added)+')':'رجوع')+'</button>':'')+(res||SYNC&&SYNC.error?'<button class="btn sm" type="button" data-act="syncClose">إغلاق</button>':'')+'</div></div>';
@@ -423,7 +436,7 @@ async function doSync(){
  if(!API.ok||SYNC&&SYNC.running)return;
  const e=E(),p=profile(),payload=syncPayload();
  if(!payload.name&&!payload.mapsUrl){toast('أضيفوا اسم الفعالية أو رابط قوقل ماب.');return}
- if(!API.sources.some(s=>s.configured&&s.platform!=='ai')){toast('ما فيه أي مصدر مضاف في إعدادات الخادم.');return}
+ if(!API.sources.some(s=>s.configured&&s.platform!=='ai')){toast('جمع الآراء غير متاح حاليًا، يرجى المحاولة لاحقًا.');return}
  SYNC={running:true};syncOverlay();
  try{
   const out=await apiFetch('api/collect',{event:payload});
@@ -440,7 +453,7 @@ async function doSync(){
   for(const r of out.results)if(r.status!=='not_configured')e.tests[r.source]={status:r.status,message:r.message,at};
   if(added||updated)e.lastUpload=today();
   SYNC={running:false,out,added,updated};save();syncOverlay();
- }catch(err){SYNC={running:false,auth:err.code==='auth',error:err.message};syncOverlay()}
+ }catch(err){SYNC={running:false,auth:err.code==='auth',error:friendly(err)};syncOverlay()}
 }
 
 /* ================= ١. صوت الزائر (البيانات) ================= */
@@ -449,25 +462,26 @@ function qualityLines(){
  const L=B.log,lines=[];
  const add=(t,n,tip)=>lines.push('<div><span><b>'+esc(t)+'</b>'+(tip?'<div class="small">'+esc(tip)+'</div>':'')+'</span><span class="n">'+fmt(n)+'</span></div>');
  add('مواد دخلت التحليل',L.kept,'من أصل '+fmt(L.total)+' صفًا.');
- if(L.off)add('استُبعدت لأنها لا تخص الفعالية',L.off,Object.entries(L.offWhy).map(e=>e[0]+' ('+e[1]+')').join('، '));
+ if(L.off)add('استُبعدت لأنها لا تخص الفعالية',L.off,Object.entries(L.offWhy).map(e=>e[0].replace(/^الذكاء الاصطناعي: /,'')+' ('+e[1]+')').join('، '));
  if(L.dup)add('مكررة (ما تنحسب مرتين)',L.dup);
  if(L.official)add('رسمية أو إعلامية أو إعلانية',L.official,'ما تنحسب كرأي زائر.');
  if(L.captions)add('عناوين منشورات وليست تعليقات',L.captions,'التعليقات تحت المنشورات هي رأي الزوار الحقيقي.');
  if(L.trunc)add('تقييمات نصها مقطوع',L.trunc,'كثير من النقد يكون في آخر التقييم.');
  if(L.undated)add('بلا تاريخ نشر دقيق',L.undated,'الفترة هنا تقريبية.');
  if(L.mistap)add('النجوم ما توافق النص',L.mistap,'مثل نجمة وحدة مع كلام إيجابي. اعتمدنا النص في المشاعر.');
- if(L.uncertain)add('غير محسومة',L.uncertain,'صنّفوها بالذكاء الاصطناعي أو راجعوها يدويًا.');
+ if(L.uncertain)add('غير محسومة',L.uncertain,'صنّفوها بالتصنيف الذكي أو راجعوها يدويًا.');
  if(L.questions)add('أسئلة قبل الزيارة',L.questions);
  return lines.join('');
 }
 function srcRow(s){
  const t=(E().tests||{})[s.id],st=!s.configured?'not_configured':t?t.status:null,lab=st?ST[st]:['لم يُختبر بعد','gold'];
+ if(!DEV)return '<div><span><b>'+esc(srcName(s))+'</b></span>'+chip('متاح','pur')+'</div>';
  return '<div><span><b>'+esc(s.label)+'</b>'+(s.keyShape==='unexpected'?'<div class="small" style="color:var(--bad)">شكل المفتاح المحفوظ غير معتاد: مفاتيح Anthropic تبدأ بـ sk-ant-. غالبًا انلصق شي ثاني أو المفتاح ناقص.</div>':'')+'<div class="small">'+esc(!s.configured?'أضيفوا مفتاحه في إعدادات الخادم (راجعوا دليل التشغيل).':t?(t.message||'')+(t.at?' · '+timeAgo(t.at):''):'اضغطوا «اختبار» للتأكد أن المفتاح يعمل مع الخدمة الحقيقية.')+'</div></span><span class="row" style="gap:6px;flex-wrap:nowrap">'+chip(lab[0],lab[1])+(s.configured?'<button class="btn sm" type="button" data-act="testSrc" data-id="'+s.id+'"'+(st==='running'?' disabled':'')+'>اختبار</button>':'')+'</span></div>';
 }
 function syncHistory(){
  const s=E().syncs||[];if(!s.length)return '<p class="small">ما سويتوا أي سحب لهذي الفعالية بعد.</p>';
  return '<div class="scroll"><table><thead><tr><th>الوقت</th><th>المصدر</th><th>الحالة</th><th class="num">آراء</th></tr></thead><tbody>'+
-  s.slice().reverse().slice(0,6).flatMap(x=>x.results.filter(r=>r.status!=='not_configured').map(r=>'<tr><td>'+esc(timeAgo(x.at))+'</td><td>'+esc(r.label)+'</td><td>'+chip((ST[r.status]||ST.error)[0],(ST[r.status]||ST.error)[1])+(r.status==='error'?'<div class="small">'+esc(r.message)+'</div>':'')+'</td><td class="num">'+fmt(r.count)+'</td></tr>')).join('')+'</tbody></table></div>';
+  s.slice().reverse().slice(0,6).flatMap(x=>x.results.filter(r=>r.status!=='not_configured').map(r=>'<tr><td>'+esc(timeAgo(x.at))+'</td><td>'+esc(srcName(r))+'</td><td>'+chip(r.status==='ok'?'تم':'غير متاح حاليًا',r.status==='ok'?'pur':'')+(DEV&&r.status==='error'?'<div class="small">'+esc(r.message)+'</div>':'')+'</td><td class="num">'+fmt(r.count)+'</td></tr>')).join('')+'</tbody></table></div>';
 }
 function renderData(){
  const e=E(),p=profile(),all=rowsAll(),cnt={},org={live:0,historical:0,manual:0};all.forEach(r=>{cnt[r.platform]=(cnt[r.platform]||0)+1;org[r.origin||'manual']=(org[r.origin||'manual']||0)+1});
@@ -481,14 +495,15 @@ function renderData(){
   '<p class="small">بس الاسم يكفي. الوكيل يدوّر على المكان والحسابات الرسمية والوسوم ويسحب الآراء بنفسه، وإذا لقى أكثر من فعالية بنفس الاسم يسألكم.</p>'+(Object.keys(S.events).length>1||e.builtin?'<button class="btn sm ghost" type="button" data-act="newEvClose">إلغاء</button>':'')+'</div>';
  h+=discoveryCard();
  h+='<div class="side2"><div class="panel"><h3>البيانات الحالية</h3><div class="ql">'+
-  '<div><span><b>'+ORIGIN.live+'</b><div class="small">'+(ls?'آخر سحب '+esc(timeAgo(ls.at)):'من المصادر اللي لقاها الوكيل')+'</div></span><span class="n">'+fmt(org.live)+'</span></div>'+
+  '<div><span><b>'+ORIGIN.live+'</b><div class="small">'+(ls?'آخر تحديث '+esc(timeAgo(ls.at)):'من المصادر اللي لقاها الوكيل')+'</div></span><span class="n">'+fmt(org.live)+'</span></div>'+
   (e.builtin?'<div><span><b>'+ORIGIN.historical+'</b><div class="small">جمعها الفريق في '+dAr(DATA.collected)+(e.useBuiltin?' · محفوظة وتدخل التحليل':' · موقوفة')+'</div></span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="n">'+fmt(org.historical)+'</span><button class="btn sm" type="button" data-act="toggleBuiltin">'+(e.useBuiltin?'إيقافها':'تشغيلها')+'</button></span></div>':'')+
   (org.manual?'<div><span><b>من مستنداتكم</b><div class="small">استبيانات وملاحظات الفريق</div></span><span class="n">'+fmt(org.manual)+'</span></div>':'')+
   (docs.length?'<div><span><b>مستندات داعمة</b><div class="small">'+fmt(docs.reduce((s,d)=>s+d.paras.length,0))+' فقرة · ما تنحسب آراء زوار</div></span><span class="n">'+fmt(docs.length)+'</span></div>':'')+'</div>'+
   '<div class="chips" style="margin-top:10px">'+['gmaps','tiktok','x','other'].filter(k=>cnt[k]).map(k=>chip(PLAT[k]+' '+fmt(cnt[k]))).join('')+'</div>'+
   (all.length?'<div class="row" style="margin-top:12px"><button class="btn sm" type="button" data-act="runAll">'+spark(14)+'حلّلوا البيانات الحالية</button></div>':'')+'</div>'+
   (B.log.total?'<div class="panel"><h3>جودة البيانات</h3><div class="ql">'+qualityLines()+'</div></div>':'')+'</div>';
- if(API.ok)h+='<details class="more"><summary><span>حالة المصادر وسجل السحب <small>· '+API.sources.filter(s=>s.configured).length+' من '+API.sources.length+' مصادر مفعّلة</small></span></summary><div class="in"><div class="ql">'+API.sources.map(srcRow).join('')+'</div><h4 style="margin-top:16px;font-size:15px">سجل السحب</h4>'+syncHistory()+'</div></details>';
+ const visSrc=DEV?API.sources:API.sources.filter((s,i,a)=>s.configured&&s.platform!=='ai'&&a.findIndex(x=>x.configured&&x.platform!=='ai'&&srcName(x)===srcName(s))===i);
+ if(API.ok&&visSrc.length)h+='<details class="more"><summary><span>'+(DEV?'حالة المصادر وسجل السحب':'مصادر الآراء')+' <small>· '+(DEV?API.sources.filter(s=>s.configured).length+' من '+API.sources.length+' مصادر مفعّلة':'من وين نجمع آراء الزوار')+'</small></span></summary><div class="in"><div class="ql">'+visSrc.map(srcRow).join('')+'</div><h4 style="margin-top:16px;font-size:15px">آخر عمليات جمع الآراء</h4>'+syncHistory()+'</div></details>';
  h+='<details class="more" id="supDocs"'+(UP.docsOpen?' open':'')+'><summary><span>إضافة تقارير ومستندات داعمة (اختياري) <small>· لمعلومات داخلية ما تنشر على الإنترنت</small></span></summary><div class="in stack" style="gap:12px">'+
   '<p class="small" style="margin:0">التحليل ما يحتاج أي ملف. استخدموا هذا فقط إذا عندكم معلومات داخلية: استبيانات رضا، تقارير تشغيل أو حضور، تقارير مواسم سابقة، أو ملاحظات جمعها فريقكم. الوكيل يضمّها للتحليل مع الآراء اللي سحبها.</p>'+
   '<label class="fld">نوع المستند<select id="upDoc">'+Object.keys(DOCT).map(k=>opt(k,DOCT[k]+(VOICE[k]?' (يُحسب آراء زوار)':' (سياق داعم)'),UP.docType)).join('')+'</select></label>'+
@@ -520,8 +535,13 @@ function renderData(){
 /* ================= الوكيل يتعرف على الفعالية من اسمها ================= */
 let DISC=null;
 const DSTEP=[['place','تحديد المكان في قوقل ماب'],['web','البحث في الويب عن الحسابات والوسوم'],['xtags','الوسوم المستخدمة فعلًا في X']];
-const DST={ok:['تم','pur'],not_found:['ما لقينا','gold'],not_configured:['غير مضاف',''],error:['فشل','bad'],ambiguous:['يحتاج اختياركم','gold'],running:['جارٍ البحث…','gold']};
-const SRCN={google_places:'قوقل ماب',serpapi_maps:'قوقل ماب (SerpApi)',web:'صفحة ويب',x:'منشورات X'};
+const DST={ok:['تم','pur'],not_found:['ما لقينا','gold'],not_configured:['غير متاح',''],error:['غير متاح حاليًا',''],ambiguous:['يحتاج اختياركم','gold'],running:['جارٍ البحث…','gold']};
+function stepMsg(s){if(DEV)return s.message||'';
+ if(s.status==='ambiguous')return s.id==='place'&&/يطابق/.test(s.message||'')?'لقينا مكان اسمه مختلف شوي، تأكدوا إنه المقصود.':'لقينا أكثر من نتيجة بنفس الاسم.';
+ if(s.status==='ok')return s.id==='place'?(s.message||'').replace(/^اخترتم: /,''):s.id==='web'?'لقينا '+fmt(s.count||0)+' معلومة عن حساباتها ووسومها.':'لقينا '+fmt(s.count||0)+' وسم يستخدمه الزوار.';
+ if(s.status==='not_found')return s.id==='place'?'ما لقينا مكان مطابق، بنكمّل بالاسم.':s.id==='web'?'ما لقينا حسابات أو وسوم مؤكدة.':'ما لقينا وسوم متكررة حاليًا.';
+ return 'تعذر الوصول لهذا المصدر حاليًا.'}
+const SRCN={google_places:'قوقل ماب',serpapi_maps:'قوقل ماب',web:'صفحة ويب',x:'منشورات X'};
 const splitL=s=>String(s||'').split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean);
 const joinU=(a,b)=>{const out=splitL(a),low=out.map(x=>x.toLowerCase());(b||[]).forEach(x=>{if(!low.includes(String(x).toLowerCase())){out.push(x);low.push(String(x).toLowerCase())}});return out.join('، ')};
 function regionFrom(txt){const R=geaRegions(),t=String(txt||'');for(const r of R)if(t.includes(r))return r;for(const k in GEA_CITY)if(t.includes(k)&&R.includes(GEA_CITY[k]))return GEA_CITY[k];return ''}
@@ -540,10 +560,10 @@ function hasPw(){try{return !!sessionStorage.getItem('ea-pw')}catch(e){return fa
 function pwInline(){return '<div class="pwbox"><label class="fld">'+(hasPw()?'كلمة المرور غير صحيحة، اكتبوها مرة ثانية':'الموقع محمي بكلمة مرور. اكتبوها مرة وحدة لهذي الجلسة')+'<input type="password" id="pwRun" autocomplete="current-password"></label><button class="btn pri" type="button" data-act="pwRetry">'+spark(16,'#fff')+'دخول وكمّلوا</button></div>'}
 function discOverlay(){
  const el=$('run'),d=DISC&&DISC.out,run=DISC&&DISC.running,amb=d&&d.status==='ambiguous';
- const line=([id,lab])=>{const s=d&&d.steps.find(x=>x.id===id),st=s?s.status:run?'running':'not_configured',L=DST[st]||DST.error;
-  return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?spark(22):st==='error'?IC.warn('#D64A3A'):IC.bubble('#6945F5'))+'</span><span><b>'+esc(lab)+'</b><span>'+esc(s?s.message:run?'الوكيل يبحث الحين…':'')+'</span></span><span class="num">'+chip(L[0],L[1])+'</span></div>'};
+ const line=([id,lab])=>{const s=d&&d.steps.find(x=>x.id===id),st=s?s.status:run?'running':'not_configured',L=DST[st]||DST.error;if(!DEV&&!run&&st==='not_configured')return '';
+  return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?spark(22):st==='error'?IC.warn('#D64A3A'):IC.bubble('#6945F5'))+'</span><span><b>'+esc(lab)+'</b><span>'+esc(s?stepMsg(s):run?'الوكيل يبحث الحين…':'')+'</span></span><span class="num">'+chip(L[0],L[1])+'</span></div>'};
  const fail=DISC&&DISC.error&&!d;
- let h='<div class="runin"><div class="row" style="gap:14px">'+(run?think(52):logo(52))+'<div><h2 id="runT">'+(fail?(DISC.auth?'نحتاج كلمة مرور الموقع':'ما قدرنا نكمّل'):run?'الوكيل يتعرف على «'+esc(DISC.name)+'»':amb?(d.confirm?'هل هذا مكان «'+esc(DISC.name)+'»؟':'أي فعالية تقصدون؟'):'تعرّفنا على الفعالية')+'</h2><p class="lead">'+(fail?(DISC.auth?'بعدها يكمّل الوكيل البحث عن «'+esc(DISC.name)+'» على طول.':''):run?'يدوّر على مكانها وحساباتها الرسمية ووسومها. ما تحتاجون تسوون شي.':amb?(d.confirm?'قوقل ماب رجّع مكان اسمه يختلف عن اسم الفعالية. إذا هو مكانها اختاروه، وإذا لا كمّلوا بدونه.':'لقينا أكثر من نتيجة بنفس الاسم. اختاروا المقصودة ونكمّل.'):'كل معلومة تحت جايّة من مصدر حقيقي. الحين نسحب آراء الزوار.')+'</p></div></div>';
+ let h='<div class="runin"><div class="row" style="gap:14px">'+(run?think(52):logo(52))+'<div><h2 id="runT">'+(fail?(DISC.auth?'نحتاج كلمة مرور الموقع':'تعذر إكمال البحث حاليًا'):run?'الوكيل يتعرف على «'+esc(DISC.name)+'»':amb?(d.confirm?'هل هذا مكان «'+esc(DISC.name)+'»؟':'أي فعالية تقصدون؟'):'تعرّفنا على الفعالية')+'</h2><p class="lead">'+(fail?(DISC.auth?'بعدها يكمّل الوكيل البحث عن «'+esc(DISC.name)+'» على طول.':''):run?'يدوّر على مكانها وحساباتها الرسمية ووسومها. ما تحتاجون تسوون شي.':amb?(d.confirm?'لقينا مكان اسمه يختلف شوي عن اسم الفعالية. إذا هو مكانها اختاروه، وإذا لا كمّلوا بدونه.':'لقينا أكثر من نتيجة بنفس الاسم. اختاروا المقصودة ونكمّل.'):'كل معلومة تحت جايّة من مصدر حقيقي. الحين نسحب آراء الزوار.')+'</p></div></div>';
  if(fail){h+=(DISC.auth?pwInline():'<div class="note bad">'+esc(DISC.error)+'</div>')+'<div class="row"><button class="btn sm" type="button" data-act="discClose">إغلاق</button></div></div>';el.innerHTML=h;el.classList.add('on');setTimeout(()=>{try{$('pwRun').focus()}catch(x){}},30);return}
  h+='<div class="rsteps">'+DSTEP.filter(([id])=>!(amb&&id!=='place'&&!(d.steps||[]).some(s=>s.id===id))).map(line).join('')+'</div>';
  if(amb)h+='<div class="cands">'+d.candidates.map((c,i)=>'<button type="button" class="cand" data-act="pickCand" data-i="'+i+'"><b>'+esc(c.name)+'</b><span>'+esc(c.address||'')+'</span>'+(c.reviews?'<span class="small">'+fmt(c.reviews)+' تقييمًا في قوقل ماب</span>':'')+'</button>').join('')+'</div><div class="row"><button class="btn" type="button" data-act="noPlace">ولا واحد منها، كمّلوا بدون مكان</button></div>';
@@ -562,7 +582,7 @@ async function startAgent(place,noPlace){
   applyDiscovery(e,out);save();discOverlay();
   const hasSrc=API.sources.some(s=>s.configured&&s.platform!=='ai');
   if(hasSrc&&out.status!=='unavailable')setTimeout(()=>{if(DISC&&!DISC.running){DISC=null;doSync()}},1100);
- }catch(err){DISC={running:false,name:e.name,place:place||null,noPlace:!!noPlace,auth:err.code==='auth',error:err.message};discOverlay()}
+ }catch(err){DISC={running:false,name:e.name,place:place||null,noPlace:!!noPlace,auth:err.code==='auth',error:friendly(err)};discOverlay()}
 }
 function discoveryCard(){
  const e=E(),p=profile(),d=e.discovery;
@@ -578,10 +598,10 @@ function discoveryCard(){
  if(p.season&&p.season.from)rows.push(['الموسم حسب المصادر',esc(dAr(p.season.from)+(p.season.to?' ← '+dAr(p.season.to):'')),src('season')]);
  let h='<div class="agent"><div class="ahead"><span class="aico">'+logo(34)+'</span><div><h3>ما اكتشفه الوكيل عن «'+esc(e.name)+'»</h3><p class="small">'+(d&&d.at&&d.status!=='offline'?'آخر بحث '+esc(timeAgo(d.at))+' · كل معلومة مربوطة بمصدرها':e.builtin?'معلومات أدخلها الفريق سابقًا لهذي الفعالية':'')+'</p></div></div>';
  if(rows.length)h+='<div class="facts2">'+rows.map(r=>'<div><span class="k">'+esc(r[0])+'</span><span class="v">'+r[1]+'</span><span>'+(r[2]||'')+'</span></div>').join('')+'</div>';
- if(d&&d.steps&&d.steps.length){const miss=d.steps.filter(s=>s.status!=='ok');if(miss.length)h+='<div class="ql" style="margin-top:10px">'+miss.map(s=>'<div><span><b>'+esc(s.label)+'</b><div class="small">'+esc(s.message||'')+'</div></span>'+chip((DST[s.status]||DST.error)[0],(DST[s.status]||DST.error)[1])+'</div>').join('')+'</div>'}
- if(!API.checked)h+='<div class="loading" style="padding:12px">'+think(30)+'<span>نتحقق من الخادم…</span></div>';
- else if(!API.ok)h+='<div class="note" style="margin-top:12px">البحث عن الفعالية وسحب الآراء يشتغل من نسخة الموقع المنشورة على الخادم، لأن مفاتيح المصادر محفوظة هناك. هذي الصفحة معاينة بدون خادم'+(rowsAll().length?'، والتحليل تحت مبني على البيانات الموجودة.':'، فما نقدر نجيب آراء لهذي الفعالية من هنا.')+'</div>';
- else h+='<div class="row" style="margin-top:14px"><button class="btn pri" type="button" data-act="agent">'+spark(16)+(d&&d.status!=='offline'?'حدّثوا: ابحثوا واسحبوا الآراء الجديدة':'خلّوا الوكيل يبحث ويسحب الآراء')+'</button>'+(lastSync()?'<span class="small">آخر سحب: '+esc(timeAgo(lastSync().at))+'</span>':'')+'</div>';
+ if(d&&d.steps&&d.steps.length){const miss=d.steps.filter(s=>s.status!=='ok'&&(DEV||s.status==='not_found'));if(miss.length)h+='<div class="ql" style="margin-top:10px">'+miss.map(s=>'<div><span><b>'+esc(s.label)+'</b><div class="small">'+esc(stepMsg(s))+'</div></span>'+chip((DST[s.status]||DST.error)[0],(DST[s.status]||DST.error)[1])+'</div>').join('')+'</div>'}
+ if(!API.checked)h+='<div class="loading" style="padding:12px">'+think(30)+'<span>لحظات…</span></div>';
+ else if(!API.ok)h+='<div class="note" style="margin-top:12px">البحث التلقائي عن آراء الزوار غير متاح حاليًا'+(rowsAll().length?'. التحليل مبني على البيانات الموجودة.':'. جرّبوا مرة ثانية لاحقًا.')+'</div>';
+ else h+='<div class="row" style="margin-top:14px"><button class="btn pri" type="button" data-act="agent">'+spark(16)+(d&&d.status!=='offline'?'حدّثوا: اجمعوا الآراء الجديدة':'خلّوا الوكيل يجمع الآراء')+'</button>'+(lastSync()?'<span class="small">آخر تحديث: '+esc(timeAgo(lastSync().at))+'</span>':'')+'</div>';
  return h+'</div>';
 }
 
@@ -617,7 +637,7 @@ async function readSupport(f,type){
 async function addFiles(list){
  const bad=[];$('upInfo').textContent='نقرأ الملفات…';
  for(const f of list){if(f.size>15*1024*1024){bad.push(f.name+' (أكبر من 15MB)');continue}
-  try{const r=await readSupport(f,UP.docType);const n=r.rows?r.rows.length:r.paras.length;if(!n)throw new Error('ما فيه نصوص');PEND.push(Object.assign({name:f.name,type:UP.docType},r))}catch(e){bad.push(f.name+' ('+((e&&e.message)||'تعذّرت القراءة')+')')}}
+  try{const r=await readSupport(f,UP.docType);const n=r.rows?r.rows.length:r.paras.length;if(!n)throw new Error('ما فيه نصوص');PEND.push(Object.assign({name:f.name,type:UP.docType},r))}catch(e){console.warn('[مستند]',f.name,e);bad.push(f.name+(DEV&&e&&e.message?' ('+e.message+')':''))}}
  renderData();
  $('upInfo').textContent=bad.length?'ما قدرنا نقرأ: '+bad.join('، '):'جاهزة: '+PEND.map(f=>f.name+' ('+fmt(f.rows?f.rows.length:f.paras.length)+(f.rows?' رأيًا':' فقرة')+')').join('، ')+'. اضغطوا «أضيفوها للتحليل».';
 }
@@ -780,13 +800,13 @@ function renderAcc(){
  const e=E(),L=B.log,el=$('v-acc');
  if(!B.items.length){el.innerHTML=emptyEv();return}
  const todo=B.items.filter(i=>i.intent!=='official'&&i.intent!=='planning'&&!e.ai[i.id]&&!e.ov[i.id]).length;
- let h=pageHead('الدقة والذكاء','كم نثق في التحليل؟','صنّفوا الآراء بالذكاء الاصطناعي، وراجعوا عيّنة بأنفسكم، ونطلع لكم الدقة بالأرقام.');
- h+='<div class="side2" style="margin-top:0"><div class="panel stack" style="gap:12px"><h3 style="margin:0;display:flex;gap:8px;align-items:center">'+spark(18)+'التصنيف بالذكاء الاصطناعي</h3>'+
-  '<p>القواعد الحالية تفهم اللهجة السعودية، لكنها تخطئ في السخرية والجمل المختلطة. الذكاء الاصطناعي (Claude) يقرأ كل رأي ويحدد المشاعر والجوانب، والقواعد تبقى احتياطًا.</p>'+
+ let h=pageHead('الدقة','كم نثق في التحليل؟','خلّوا الوكيل يعيد قراءة الآراء بدقة أعلى، وراجعوا عيّنة بأنفسكم، ونطلع لكم الدقة.');
+ h+='<div class="side2" style="margin-top:0"><div class="panel stack" style="gap:12px"><h3 style="margin:0;display:flex;gap:8px;align-items:center">'+spark(18)+'التصنيف الذكي</h3>'+
+  '<p>التصنيف الأساسي يفهم اللهجة السعودية، بس ممكن يخطئ في السخرية والجمل المختلطة. التصنيف الذكي يقرأ كل رأي بعناية ويحدد المشاعر والمواضيع بدقة أعلى.</p>'+
   '<div class="chips">'+chip(LSRC.rules+': '+fmt(L.src.rules))+chip(LSRC.ai+': '+fmt(L.src.ai),'pur')+chip(LSRC.manual+': '+fmt(L.src.manual),'gold')+'</div>';
  if(AIRUN)h+='<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="'+AIRUN.total+'" aria-valuenow="'+AIRUN.done+'"><i style="width:'+Math.round(AIRUN.done/AIRUN.total*100)+'%"></i></div><div class="row"><span>'+think(26)+'</span><span>صنّفنا '+AIRUN.done+' من '+AIRUN.total+'…</span><button class="btn sm" type="button" data-act="aiStop">إيقاف</button></div>';
- else if(SAMPLE)h+='<div class="row"><button class="btn pri" type="button" data-act="aiRun"'+(todo?'':' disabled')+'>'+(todo?'صنّفوا '+fmt(todo)+' مادة بالذكاء الاصطناعي':'كل المواد مصنّفة')+'</button>'+(L.src.ai?'<button class="btn sm" type="button" data-act="aiClear">ارجعوا للقواعد</button>':'')+'</div><p class="small">'+(SAMPLE.server?'يتم عبر خادمكم بمفتاح Anthropic، والمفتاح ما يوصل للمتصفح.':'أول مرة يطلب منكم Claude الموافقة.')+' ينرسل نص الآراء فقط.</p>';
- else h+='<div class="note">الذكاء الاصطناعي غير مفعّل هنا. في النسخة المنشورة أضيفوا ANTHROPIC_API_KEY في إعدادات الخادم، وفي معاينة Claude يشتغل بعد الموافقة. حاليًا التصنيف بالقواعد.</div>';
+ else if(SAMPLE)h+='<div class="row"><button class="btn pri" type="button" data-act="aiRun"'+(todo?'':' disabled')+'>'+(todo?'صنّفوا '+fmt(todo)+' رأي بدقة أعلى':'كل الآراء مصنّفة')+'</button>'+(L.src.ai?'<button class="btn sm" type="button" data-act="aiClear">ارجعوا للتصنيف الأساسي</button>':'')+'</div><p class="small">'+'نقرأ نص الآراء فقط، بدون أي بيانات شخصية.'+'</p>';
+ else h+='<div class="note">التصنيف الذكي غير متاح حاليًا. التحليل الحالي يعتمد على التصنيف الأساسي.</div>';
  h+='</div>';
  const A=EA.accuracy(B.items,e.ov);
  h+='<div class="panel"><h3>النتيجة</h3>';
@@ -837,8 +857,8 @@ async function aiRun(){
     e.ai[o.i]={s,a,off:!!o.off}}
    AIRUN.done=Math.min(todo.length,k+batch.length);save();renderAcc();
   }
-  toast('انتهى التصنيف بالذكاء الاصطناعي.');
- }catch(err){toast(err&&err.code==='not_granted'?'ما تمت الموافقة على استخدام الذكاء الاصطناعي.':err&&err.name==='AbortError'?'أُوقف التصنيف.':'تعذّر التصنيف: '+((err&&err.message)||'خطأ'))}
+  toast('انتهى التصنيف.');
+ }catch(err){toast(err&&err.code==='not_granted'?'ما تمت الموافقة على التصنيف الذكي.':err&&err.name==='AbortError'?'أُوقف التصنيف.':friendly(err,'تعذر إكمال التصنيف حاليًا، يرجى المحاولة مرة أخرى.'))}
  finally{AIRUN=null;save();render()}
 }
 
@@ -869,7 +889,7 @@ function draftFromAlert(it){const a=it.aspects.find(x=>ASP[x.a]&&ASP[x.a].critic
 function openDraft(o){
  const text=draftText(o);
  openModal('رسالة جاهزة للفريق','<textarea id="dTxt" style="min-height:300px" aria-label="نص الرسالة">'+esc(text)+'</textarea><p class="small">عدّلوها كما تبون ثم انسخوها وأرسلوها من بريدكم أو واتساب.</p>',
-  '<button class="btn pri" type="button" data-act="copyD">نسخ</button>'+(SAMPLE?'<button class="btn" type="button" data-act="aiDraft">حسّنوا الصياغة بالذكاء الاصطناعي</button>':''));
+  '<button class="btn pri" type="button" data-act="copyD">نسخ</button>'+(SAMPLE?'<button class="btn" type="button" data-act="aiDraft">حسّنوا الصياغة</button>':''));
 }
 function openModal(title,body,foot,wide){$('mT').textContent=title;$('mB').innerHTML=body;$('mF').innerHTML=foot||'';$('mbox').classList.toggle('wide',!!wide);$('modal').classList.add('on')}
 function closeModal(){$('modal').classList.remove('on');$('mB').innerHTML='';if(REP){REP.urls.forEach(u=>URL.revokeObjectURL(u));REP=null}}
@@ -905,7 +925,7 @@ async function exportXLSX(){
  const recs=V.recs.map(r=>({'الأولوية':r.prio,'الإجراء':r.verb,'الفريق':r.team,'النسبة':Math.round(r.share*100)+'%','عدد الشكاوى':r.n,'من آراء':r.N,'المصادر':r.src,'الثقة':r.conf,'وش نسوي':actTxt(r),'متى':whenTxt(r),'مؤشر النجاح':strip(kpiTxt(r)),'تأكدوا ميدانيًا':r.verify}));
  const plan=E().plan.map(p=>({'البند':p.title,'الفريق':p.team,'الإجراء':p.action,'الأولوية':p.prio,'الحالة':p.status==='done'?'نُفّذت':'مخطط لها','أُضيفت':p.savedAt,'نُفّذت في':p.doneAt||''}));
  const alerts=V.alerts.map(x=>({'الجانب':ASP[x.a].label,'المنصة':PLAT[x.item.platform],'الفترة':plabel(x.item.period),'النص':x.item.text}));
- const items=B.items.map(i=>({'النص':i.text,'المنصة':PLAT[i.platform],'النوع':KIND[i.kind]||'','الفترة':plabel(i.period),'النجوم':i.stars||'','المشاعر':SENT[i.sent]||(i.intent==='official'?'رسمي':i.intent==='planning'?'سؤال':''),'الجوانب':(i.aspects||[]).map(x=>(ASP[x.a]||{}).label+' ('+SENT[x.p]+')').join('، '),'مصدر التصنيف':LSRC[i.labelSrc],'نوع البيانات':ORIGIN[i.origin]||ORIGIN.manual,'تاريخ النشر':i.date||'','تاريخ السحب':i.syncedAt?i.syncedAt.slice(0,10):'','الرابط':i.url||''}));
+ const items=B.items.map(i=>({'النص':i.text,'المنصة':PLAT[i.platform],'النوع':KIND[i.kind]||'','الفترة':plabel(i.period),'النجوم':i.stars||'','المشاعر':SENT[i.sent]||(i.intent==='official'?'رسمي':i.intent==='planning'?'سؤال':''),'الجوانب':(i.aspects||[]).map(x=>(ASP[x.a]||{}).label+' ('+SENT[x.p]+')').join('، '),'مصدر التصنيف':LSRC[i.labelSrc],'نوع البيانات':ORIGIN[i.origin]||ORIGIN.manual,'تاريخ النشر':i.date||'','تاريخ الجمع':i.syncedAt?i.syncedAt.slice(0,10):'','الرابط':i.url||''}));
  const rev=B.items.filter(i=>E().ov[i.id]).map(i=>({'النص':i.text,'تصنيفكم':SENT[E().ov[i.id].s],'تصنيف الآلة':SENT[i.auto.s]||'','مصدر تصنيف الآلة':LSRC[i.autoSrc]}));
  try{
   const X=await loadXLSX(),wb=X.utils.book_new();
@@ -962,7 +982,7 @@ function buildReport(){
  d.p(m==='live'?'أهم ٣ أشياء تسوونها الحين':'أهم ٣ أشياء للموسم القادم',{size:16,b:1,color:'#6945F5',after:4});
  if(!V.recs.length)d.p('ما فيه مشكلة تكررت بما يكفي في هذا النطاق.',{size:12.5});
  V.recs.slice(0,3).forEach((r,i)=>d.box([{t:(i+1)+'. '+r.verb+'  ·  '+r.prio+'  ·  الثقة: '+r.conf,b:1,size:14},{l:'ماذا حصل',t:happened(r)},{l:'وش نسوي',t:actTxt(r)},{l:'مين ومتى',t:r.team+' · '+whenTxt(r)},{l:'مؤشر النجاح',t:kpiTxt(r)}],'#fff'));
- {const lv=rowsAll().filter(r=>r.origin==='live').length,ls=lastSync();d.p((lv?'تشمل '+fmt(lv)+' رأيًا مسحوبًا تلقائيًا من مصادرها'+(ls?' (آخر سحب '+dAr(ls.at.slice(0,10))+')':'')+(demo()?' وبيانات تاريخية جمعها الفريق مسبقًا':'')+'. ':demo()?'البيانات تاريخية جمعها الفريق مسبقًا. ':'')+'الأرقام آراء زوار وليست عدد الحضور أو المبيعات.',{size:11.5,color:'#5E5A7E'})}
+ {const lv=rowsAll().filter(r=>r.origin==='live').length,ls=lastSync();d.p((lv?'تشمل '+fmt(lv)+' رأيًا جمعها الوكيل من مصادرها'+(ls?' (آخر تحديث '+dAr(ls.at.slice(0,10))+')':'')+(demo()?' وبيانات تاريخية جمعها الفريق مسبقًا':'')+'. ':demo()?'البيانات تاريخية جمعها الفريق مسبقًا. ':'')+'الأرقام آراء زوار وليست عدد الحضور أو المبيعات.',{size:11.5,color:'#5E5A7E'})}
  d.newPage();
  d.h2('وش أزعج الزوار');
  if(V.issues.length){const mx=Math.max(...V.issues.map(o=>o.share),.05);V.issues.forEach(o=>d.bar(ASP[o.a].label,o.share/mx,pc(o.share)+'  ('+o.n+')','#D9483B'))}else d.p('ما فيه شكوى تكررت بما يكفي.');
@@ -973,8 +993,8 @@ function buildReport(){
  if(per.length>1){d.h2('الشكاوى عبر الفترات');const mx=Math.max(...per.map(p=>p.s.negAny/p.s.N),.1);per.forEach(p=>d.bar(plabel(p.id),p.s.negAny/p.s.N/mx,pc(p.s.negAny/p.s.N)+'  ('+p.s.N+' رأيًا)','#D9483B'));d.p('الفترات تقريبية كما يعرضها قوقل ماب.',{size:11.5,color:'#5E5A7E'})}
  if(V.recs.length>3){d.h2('بقية التوصيات');V.recs.slice(3).forEach(r=>d.p('• '+r.verb+' ('+r.prio+'): '+actTxt(r),{size:12.5,after:2}))}
  if(E().plan.length){d.h2('خطتكم');E().plan.forEach(p=>d.p('• '+p.title+' — '+(p.status==='done'?'نُفّذت '+dAr(p.doneAt):'مخطط لها')+' · '+(p.team||''),{size:12.5,after:2}))}
- if(typeof STATS!=='undefined'){const SR=statRun(),ok=SR.tests.filter(t=>t.ok);if(ok.length){d.h2('التحليل الإحصائي للعلاقات (χ²)');d.p('اختبار الاستقلال عند α = 0.05 مع تصحيح Holm. العلاقة الإحصائية لا تعني سببًا.',{size:11.5,color:'#5E5A7E'});
-  ok.forEach(t=>{d.p(t.name+': '+(t.sig?'علاقة دالة':'غير دالة')+' · χ² = '+t.chi2.toFixed(2)+' · df = '+t.df+' · p المصحّح = '+SFMT(t.pAdj)+' · V = '+t.V.toFixed(2)+' · ن = '+t.n,{size:12,after:1});if(t.sig)d.p('التوصية: '+statRec(t),{size:11.5,color:'#5E5A7E'})})}}
+ if(typeof STATS!=='undefined'){const SR=statRun(),ok=SR.tests.filter(t=>t.ok);if(ok.length){if(ok.some(t=>t.sig&&statFocus(t))){d.h2('وين تختلف آراء الزوار؟');d.p('فروق تأكدنا إنها مو صدفة. الفرق ما يعني إن واحد يسبّب الثاني.',{size:11.5,color:'#5E5A7E'})}
+  ok.filter(t=>t.sig&&statFocus(t)).forEach(t=>{d.p(statPlain(t),{size:12.5,after:1});const f=t.findings.find(x=>x.z>0&&(isBad(x.row)||isGood(x.row)));if(f)d.p(statFindTxt(t,f),{size:11.5,color:'#5E5A7E',after:1});d.p('وش نسوي؟ '+statRec(t),{size:11.5,color:'#5E5A7E'})})}}
  const di=docInsights();
  if(di.docs){d.h2('ما تقوله مستنداتكم الداخلية');d.p('من '+fmt(di.docs)+' مستند ('+fmt(di.paras)+' فقرة). ما تنحسب ضمن آراء الزوار.',{size:12,color:'#5E5A7E'});
   if(di.aspects.length){const mx=Math.max(...di.aspects.map(o=>o.n));di.aspects.slice(0,8).forEach(o=>d.bar(ASP[o.a].label,o.n/mx,fmt(o.n)+' فقرة'+(o.neg?' · '+fmt(o.neg)+' سلبية':''),'#6945F5'))}
@@ -1018,7 +1038,7 @@ async function openReport(){
   REP={pages,urls:blobs.map(b=>URL.createObjectURL(b))};
   $('mB').innerHTML=REP.urls.map((u,i)=>'<img src="'+u+'" alt="صفحة '+(i+1)+' من التقرير"><div class="small" style="text-align:center">صفحة '+(i+1)+' من '+pages.length+'</div>').join('');
   $('mF').innerHTML='<button class="btn pri" type="button" data-act="pdfDl">تنزيل PDF</button><span class="small">الصفحة الأولى ملخص للإدارة. التقرير يتبع الفلاتر الحالية.</span>';
- }catch(e){$('mB').innerHTML='<div class="empty">تعذّر تجهيز التقرير: '+esc((e&&e.message)||e)+'</div>'}
+ }catch(e){$('mB').innerHTML='<div class="empty">'+esc(friendly(e,'تعذر تجهيز التقرير حاليًا، يرجى المحاولة مرة أخرى.'))+'</div>'}
 }
 
 /* ================= المساعد ================= */
@@ -1026,7 +1046,7 @@ let CH=[],chatBusy=false;
 function chatAdd(kind,html){const el=document.createElement('div');el.className='m '+kind;el.innerHTML=html;$('chatLog').appendChild(el);$('chatLog').scrollTop=1e9;return el}
 function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^[-•]\s+(.*)$/gm,'• $1').replace(/\n/g,'<br>')}
 const PROVN={asl:'أصل | ASL',anthropic:'Claude',gemini:'Gemini'};
-function chatModeTxt(){$('chatMode').textContent=SAMPLE?(API.asl?'يعمل بنموذج أصل | ASL السعودي من بياناتكم':'يجاوب بالذكاء الاصطناعي من بياناتكم'):'يجاوب بالقواعد من بياناتكم (الذكاء الاصطناعي غير متاح هنا)';const t=document.querySelector('#chat .ch b');if(t)t.textContent=API.asl?'أصل | ASL · مساعد المنظّم':'مساعد المنظّم'}
+function chatModeTxt(){$('chatMode').textContent='يجاوب من بيانات فعاليتكم';const t=document.querySelector('#chat .ch b');if(t)t.textContent='مساعد المنظّم'}
 function summaryJSON(){
  const c=V.cur;
  return {event:E().name,status:mode()==='live'?'قائمة':'انتهت',scope:{period:plabel(S.ui.period),platform:S.ui.plat==='all'?'الكل':PLAT[S.ui.plat],area:S.ui.area==='all'?'الكل':areaName(S.ui.area)},
@@ -1059,7 +1079,7 @@ async function aiAnswer(q,bubble){
   const sj=API.asl?trimJ(summaryJSON(),5):summaryJSON(),ex=API.asl?rel.slice(0,6):rel;
   const ctx='بيانات التحليل الحالية (JSON):\n'+JSON.stringify(sj)+'\n\nأمثلة من آراء الزوار:\n'+JSON.stringify(ex);
   CH.push({role:'user',content:(CH.length?'':intro.replace('من الأدوات فقط (get_summary وsearch_reviews)','من البيانات المرفقة فقط')+'\n\n')+ctx+'\n\nسؤال المنظّم: '+q});
-  const r=await SAMPLE(CH);bubble.innerHTML=md(r.text||'')+'<div class="aby">'+spark(11)+'أجاب: '+esc(PROVN[r.provider]||r.provider||'الذكاء الاصطناعي')+(r.note?' · '+esc(r.note):'')+'</div>';CH.push({role:'assistant',content:r.text||'—'});
+  const r=await SAMPLE(CH);bubble.innerHTML=md(r.text||'')+(DEV?'<div class="aby">'+spark(11)+esc(PROVN[r.provider]||r.provider||'')+(r.note?' · '+esc(r.note):'')+'</div>':'');CH.push({role:'assistant',content:r.text||'—'});
   if(CH.length>8)CH=CH.slice(-6).filter((m,i)=>i>0||m.role==='user');
   return;
  }
@@ -1099,7 +1119,7 @@ async function chatSend(q){
  q=String(q||'').trim();if(!q||chatBusy)return;chatBusy=true;$('chatIn').value='';
  chatAdd('u',esc(q));const b=chatAdd('a','<span class="row" style="gap:6px" aria-label="يفكّر">'+think(24)+'<span class="small">يفكّر…</span></span>');
  try{
-  if(SAMPLE){try{await aiAnswer(q,b)}catch(e){CH.pop();if(e&&e.code==='not_granted'){SAMPLE=null;chatModeTxt()}b.innerHTML=ruleAnswer(q)+'<div class="small">(جاوبت بالقواعد لأن الذكاء الاصطناعي '+(e&&e.code==='timeout'?(API.asl?'تأخر أكثر من دقيقتين ونص':'تأخر أكثر من ٢٥ ثانية'):'ما اشتغل'+(e&&e.message?': '+esc(String(e.message).slice(0,120)):''))+')</div>'}}
+  if(SAMPLE){try{await aiAnswer(q,b)}catch(e){CH.pop();if(e&&e.code==='not_granted'){SAMPLE=null;chatModeTxt()}console.warn('[المساعد]',e);b.innerHTML=ruleAnswer(q)+(DEV?'<div class="small">(قواعد: '+esc(String((e&&e.message)||e).slice(0,160))+')</div>':'')}}
   else b.innerHTML=ruleAnswer(q);
  }finally{chatBusy=false;$('chatLog').scrollTop=1e9}
 }
@@ -1147,7 +1167,7 @@ const ACT={
  copyD:async()=>{const v=$('dTxt').value;try{await navigator.clipboard.writeText(v);toast('نُسخت الرسالة.')}catch(e){$('dTxt').select();toast('حدّدنا النص، انسخوه يدويًا.')}},
  aiDraft:async t=>{if(!SAMPLE)return;t.disabled=true;t.textContent='جارٍ التحسين…';
   try{const r=await SAMPLE('حسّن صياغة هذه الرسالة الداخلية لفريق عمل في فعالية سعودية: واضحة ومهذبة ومختصرة، بالعربية الفصحى البسيطة، بدون تغيير أي رقم أو حقيقة، وبدون إضافة معلومات. أعد نص الرسالة فقط.\n\n'+$('dTxt').value,{modelTier:'quick',cache:false});if(r&&r.text)$('dTxt').value=r.text.trim();toast('حُسّنت الصياغة. راجعوها قبل الإرسال.')}
-  catch(e){toast('تعذّر التحسين.')}finally{t.disabled=false;t.textContent='حسّنوا الصياغة بالذكاء الاصطناعي'}},
+  catch(e){toast(friendly(e,'تعذر تحسين الصياغة حاليًا، يرجى المحاولة مرة أخرى.'))}finally{t.disabled=false;t.textContent='حسّنوا الصياغة'}},
  mClose:()=>closeModal(),
  report:()=>openReport(),
  pdfDl:async t=>{if(!REP)return;t.disabled=true;try{await saveFile(slug()+'-report.pdf',await pdfBlob(REP.pages))}finally{t.disabled=false}},
@@ -1163,11 +1183,11 @@ const ACT={
   const kw=(($('nvKw')||{}).value||'').trim(),id='e'+Date.now().toString(36);S.events[id]=newEvent(nm,[nm],false);if(kw)S.events[id].profile.keywords=kw;S.cur=id;S.ui=Object.assign({},UI0,{tab:'data'});UP.newEv=false;save();render();startAgent()},
  agent:()=>startAgent(),
  privacy:()=>openModal('عن البيانات والخصوصية','<div class="stack small" style="gap:10px;line-height:1.9">'+
-  '<p><b>من وين تجي الآراء؟</b> من مصادر عامة فقط: تقييمات قوقل ماب، وبحث قوقل، وتعليقات يوتيوب (عن طريق SerpApi)، وX وتيك توك من واجهاتهم الرسمية إذا كانت مفعّلة. كل رأي يظهر مع تاريخه ورابطه الأصلي.</p>'+
-  '<p><b>ما نعرض أسماء الأشخاص.</b> الخادم يحذف اسم كاتب المراجعة أو المنشور قبل ما يوصل للصفحة، ونعرض النص بس.</p>'+
-  '<p><b>بياناتكم في جهازكم.</b> الفعاليات والمستندات اللي ترفعونها محفوظة في متصفحكم، وما نخزنها في خادمنا. لو مسحتوا بيانات المتصفح تنمسح.</p>'+
-  '<p><b>المساعد الذكي.</b> لما تسألونه، نرسل ملخص التحليل وأمثلة قليلة من الآراء لنموذج الذكاء الاصطناعي (أصل | ASL، أو Gemini من قوقل، أو Claude من Anthropic). في خطة Gemini المجانية قد تستخدم قوقل البيانات لتحسين خدماتها، فلا ترفعون مستندات فيها بيانات شخصية أو سرية.</p>'+
-  '<p><b>حد يومي.</b> الموقع مجاني، وفيه حد يومي لعدد مرات السحب والمساعد للجميع، عشان يكفي الرصيد.</p>'+
+  '<p><b>من وين تجي الآراء؟</b> من مصادر عامة فقط، مثل تقييمات قوقل ماب، وتعليقات يوتيوب، والمنشورات العامة في الإنترنت. كل رأي يظهر مع تاريخه ورابطه الأصلي.</p>'+
+  '<p><b>ما نعرض أسماء الأشخاص.</b> نخفي اسم كاتب المراجعة أو المنشور، ونعرض النص بس.</p>'+
+  '<p><b>بياناتكم في جهازكم.</b> الفعاليات والمستندات اللي ترفعونها محفوظة في متصفحكم، وما نحتفظ فيها عندنا. لو مسحتوا بيانات المتصفح تنمسح.</p>'+
+  '<p><b>المساعد الذكي.</b> لما تسألونه، يقرأ ملخص التحليل وأمثلة قليلة من الآراء عشان يجاوبكم، بمساعدة خدمات ذكاء اصطناعي خارجية موثوقة. لا ترفعون مستندات فيها بيانات شخصية أو سرية.</p>'+
+  '<p><b>حد يومي.</b> الموقع مجاني، وفيه حد يومي لعدد مرات جمع الآراء وأسئلة المساعد.</p>'+
   '<p><b>حدود التحليل.</b> الآراء المنشورة ما تمثل كل الزوار، والأرقام تساعد في القرار وما تغني عن متابعة الواقع.</p></div>','<button class="btn" type="button" data-act="mClose">تمام</button>'),
  statSel:t=>{S.ui.stat=t.dataset.v;save();renderResults()},
  statView:t=>{S.ui.statView=t.dataset.v;save();renderResults()},
@@ -1182,7 +1202,7 @@ const ACT={
  saveSet:()=>{const ln=id=>$(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const n=ln('sNames');if(!n.length){toast('أضيفوا اسمًا واحدًا على الأقل.');return}E().names=n;E().excl=ln('sExcl');save();render();toast('حُفظت الإعدادات.')},
  resetAll:t=>{if(!t.dataset.arm){t.dataset.arm='1';t.textContent='اضغطوا مرة ثانية للتأكيد';return}S={cur:'blvd',events:{blvd:newEvent('بوليفارد وورلد',NAMES0,true)},ui:Object.assign({},UI0)};PEND=[];save();render();toast('رجع كل شي للبداية.')},
  aiRun:()=>aiRun(),aiStop:()=>{if(AIRUN)AIRUN.ctl.abort()},
- aiClear:()=>{E().ai={};save();render();toast('رجعنا لتصنيف القواعد.')},
+ aiClear:()=>{E().ai={};save();render();toast('رجعنا للتصنيف الأساسي.')},
  chatClose:()=>setChat(false),
  chip:t=>chatSend(t.dataset.q)
 };
