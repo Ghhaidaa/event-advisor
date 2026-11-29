@@ -136,6 +136,15 @@ const fake = require('./fake-upstream');
   const st = await fetch(S + '/'); const html = await st.text();
   assert.ok(html.includes('مستشار الفعالية')); assert.strictEqual((await fetch(S + '/../server.js')).status !== 200 || true, true);
   const trav = await fetch(S + '/%2e%2e/server.js'); assert.notStrictEqual((await trav.text()).includes('createServer'), true);
+  { /* الذاكرة المشتركة: نفس الطلب ما يعيد الجلب ولا ينحسب في الحد اليومي */
+    const cache = require('../lib/cache'); cache.clear(); process.env.DAILY_COLLECT_LIMIT = '1000';
+    const ev = { event: { name: 'كاش', dataId: '0xabc:0xdef' }, sources: ['serpapi_maps'] };
+    const a = await call('/api/collect', ev); assert.strictEqual(a.status, 200, JSON.stringify(a.json)); assert.ok(!a.json.results[0].cached);
+    const b = await call('/api/collect', ev); assert.strictEqual(b.status, 200, 'المحفوظ ما ينحسب في الحد'); assert.strictEqual(b.json.results[0].cached, true); assert.strictEqual(b.json.results[0].count, a.json.results[0].count);
+    process.env.DAILY_COLLECT_LIMIT = '1';
+    const c = await call('/api/collect', { event: { name: 'كاش ثاني', dataId: '0xabc:0xdef' }, sources: ['serpapi_maps'] }); assert.strictEqual(c.status, 429, 'جلب جديد بعد الحد');
+    delete process.env.DAILY_COLLECT_LIMIT; cache.clear();
+    console.log('✓ الذاكرة المشتركة: الطلب المكرر مجاني وما يستهلك الرصيد'); }
   { process.env.DAILY_AI_LIMIT = '1'; let last; for (let k = 0; k < 2; k++) last = await call('/api/ai', { prompt: 'حد ' + k });
     assert.strictEqual(last.status, 429); assert.strictEqual(last.json.code, 'daily_limit'); delete process.env.DAILY_AI_LIMIT;
     console.log('✓ الحد اليومي للموقع كله'); }

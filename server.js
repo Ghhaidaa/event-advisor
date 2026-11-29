@@ -23,8 +23,9 @@ const crypto = require('crypto');
 /* نشيل المسافات والأسطر الزايدة من المفاتيح (تصير كثير وقت اللصق في لوحة الاستضافة) */
 for (const k of Object.keys(process.env)) if (/(_KEY|_TOKEN|_SECRET|PASSWORD|_MODEL)$/.test(k) && typeof process.env[k] === 'string') process.env[k] = process.env[k].trim();
 
-const { collectAll, testProvider, status, PROVIDERS } = require('./lib/collect');
+const { collectAll, testProvider, status, PROVIDERS, needsFetch } = require('./lib/collect');
 const { discover } = require('./lib/discover');
+const cache = require('./lib/cache');
 const ai = require('./lib/ai');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -64,12 +65,12 @@ function authorized(req) {
 }
 
 /* حد يومي للموقع كله (لكل الزوار مع بعض) عشان الرصيد المجاني ما يخلص فجأة لما يكون الموقع عام.
-   DAILY_COLLECT_LIMIT (افتراضي ١٥ سحب) · DAILY_DISCOVER_LIMIT (٢٠) · DAILY_AI_LIMIT (٣٠٠) · ويتصفّر كل يوم بتوقيت الرياض */
+   DAILY_COLLECT_LIMIT (افتراضي ٤٠ جلب جديد) · DAILY_DISCOVER_LIMIT (٤٠) · DAILY_AI_LIMIT (٤٠٠). النتائج المحفوظة في الذاكرة المشتركة ما تنحسب · ويتصفّر كل يوم بتوقيت الرياض */
 const daily = { day: '', n: {} };
 function overDaily(bucket) {
   const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
   if (daily.day !== day) { daily.day = day; daily.n = {}; }
-  const max = Number(process.env['DAILY_' + bucket.toUpperCase() + '_LIMIT']) || { collect: 15, discover: 20, ai: 300 }[bucket];
+  const max = Number(process.env['DAILY_' + bucket.toUpperCase() + '_LIMIT']) || { collect: 40, discover: 40, ai: 400 }[bucket];
   daily.n[bucket] = (daily.n[bucket] || 0) + 1;
   return daily.n[bucket] > max;
 }
@@ -109,20 +110,24 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/collect' && req.method === 'POST') {
-    if (limited(req, 'collect', 6, 60000)) return send(res, 429, { error: 'طلبات سحب كثيرة، انتظروا دقيقة.' });
-    if (overDaily('collect')) return send(res, 429, { error: DAILY_MSG, code: 'daily_limit' });
     const b = await readBody(req);
     if (!b.event || !(b.event.name || b.event.mapsUrl)) return send(res, 400, { error: 'أضيفوا اسم الفعالية أو رابط قوقل ماب.' });
     const ids = Array.isArray(b.sources) ? b.sources.filter(id => PROVIDERS.some(x => x.id === id)) : null;
+    /* الحد اليومي ينحسب بس إذا فيه مصدر لازم نجلبه من جديد (المحفوظ في الذاكرة المشتركة مجاني) */
+    const fresh = needsFetch(b.event, ids);
+    if (fresh && limited(req, 'collect', 6, 60000)) return send(res, 429, { error: 'طلبات سحب كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
+    if (fresh && overDaily('collect')) return send(res, 429, { error: DAILY_MSG, code: 'daily_limit' });
     const out = await collectAll(b.event, ids);
     return send(res, 200, out);
   }
 
   if (p === '/api/discover' && req.method === 'POST') {
+    const b = await readBody(req);
+    const dk = cache.key('discover', String(b.name || '').trim().toLowerCase(), b.place ? (b.place.placeId || b.place.dataId || '') : '', !!b.noPlace, b.keywords || []), dh = cache.get(dk);
+    if (dh) return send(res, 200, Object.assign({}, dh.value, { cached: true }));
     if (limited(req, 'discover', 8, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
     if (overDaily('discover')) return send(res, 429, { error: DAILY_MSG, code: 'daily_limit' });
-    const b = await readBody(req);
-    try { return send(res, 200, await discover(b.name, { place: b.place || null, noPlace: !!b.noPlace, keywords: b.keywords || [] })); }
+    try { const out = await discover(b.name, { place: b.place || null, noPlace: !!b.noPlace, keywords: b.keywords || [] }); if (!(out.steps || []).some(s => s.status === 'error')) cache.set(dk, out); return send(res, 200, out); }
     catch (e) { return send(res, e.code === 'bad_request' ? 400 : 502, { error: e.message, code: e.code }); }
   }
   if (p === '/api/ai' && req.method === 'POST') {
