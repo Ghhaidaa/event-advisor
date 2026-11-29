@@ -12,7 +12,7 @@ const fake = require('./fake-upstream');
   await new Promise(r => fake.listen(0, r));
   const F = 'http://127.0.0.1:' + fake.address().port;
   Object.assign(process.env, {
-    GOOGLE_PLACES_BASE: F, SERPAPI_BASE: F, X_API_BASE: F, TIKTOK_API_BASE: F, ANTHROPIC_BASE: F,
+    GOOGLE_PLACES_BASE: F, SERPAPI_BASE: F, X_API_BASE: F, TIKTOK_API_BASE: F, ANTHROPIC_BASE: F, GEMINI_BASE: F,
     GOOGLE_PLACES_API_KEY: 'k', SERPAPI_API_KEY: 'k', X_BEARER_TOKEN: 'k', TIKTOK_CLIENT_KEY: 'k', TIKTOK_CLIENT_SECRET: 's', ANTHROPIC_API_KEY: 'k',
     APP_PASSWORD: 'secret', PORT: '0'
   });
@@ -96,6 +96,12 @@ const fake = require('./fake-upstream');
   assert.ok(!w.some(r => /WinterWonderSA/.test(r.url)), 'صفحات الحسابات مو آراء');
   const yt = (await call('/api/collect', { event: { name: 'ونتر وندرلاند' }, sources: ['serpapi_youtube'] })).json.results[0];
   assert.strictEqual(yt.status, 'ok', JSON.stringify(yt)); assert.strictEqual(yt.rows.length, 1); assert.match(yt.rows[0].url, /lc=c1/); assert.ok(yt.rows[0].date);
+  { const old = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = 'nocredit'; process.env.GEMINI_API_KEY = 'gk';
+    const ai3 = require('../lib/ai'); const r = await ai3.complete('hi', { maxTokens: 20, system: 's' });
+    assert.strictEqual(r.provider, 'gemini'); assert.strictEqual(r.model, 'gemini-9-flash', 'يختار Flash الثابت لما الاسم الافتراضي ما يشتغل'); assert.match(r.note, /رصيد/);
+    const t = await ai3.test(); assert.match(t.message, /Gemini يعمل/);
+    delete process.env.ANTHROPIC_API_KEY; const r2 = await ai3.complete('hi'); assert.strictEqual(r2.provider, 'gemini');
+    process.env.ANTHROPIC_API_KEY = old; delete process.env.GEMINI_API_KEY; console.log('✓ Gemini المجاني: بديل تلقائي لما رصيد Claude خالص'); }
   console.log('✓ يوتيوب: تعليقات الفيديوهات اللي عنوانها يطابق الفعالية بس');
   console.log('✓ كلمات البحث: أماكن إضافية في قوقل ماب، ومنشورات X وريديت من بحث قوقل');
 

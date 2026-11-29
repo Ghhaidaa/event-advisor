@@ -134,6 +134,16 @@ npm test
 
 ---
 
+## ٥ب. بديل مجاني للذكاء الاصطناعي: Google Gemini
+
+1. ادخلوا [aistudio.google.com](https://aistudio.google.com) بحساب قوقل ← **Get API key** ← **Create API key**.
+2. ضعوه في Render باسم `GEMINI_API_KEY`.
+3. الخادم يستخدم Claude إذا فيه رصيد، وإذا رصيده خالص أو المفتاح مرفوض ينتقل لـ Gemini تلقائيًا. لتثبيت واحد: `AI_PROVIDER=gemini` أو `AI_PROVIDER=anthropic`.
+4. الموديل الافتراضي `gemini-flash-latest`، وإذا ما كان متاحًا يختار الخادم أحدث موديل Flash متاح للمفتاح. تقدرون تحددونه بـ `GEMINI_MODEL`.
+5. تنبيه: في خطة Gemini المجانية، قوقل يستخدم البيانات لتحسين منتجاته.
+
+البحث في الويب عن الحسابات والوسوم يظل على Claude (إذا فيه رصيد) أو بحث قوقل عن طريق SerpApi.
+
 ## ٦. جرّبوا الاكتشاف من الطرفية
 
 ```

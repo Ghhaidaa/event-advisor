@@ -20,6 +20,13 @@ const fake = http.createServer((req, res) => {
     if (p === '/v1/places/ChIJTEST123456') return j({ id: 'ChIJTEST123456', displayName: { text: 'مكان اختبار' }, rating: 4.1, userRatingCount: 900, googleMapsUri: 'https://maps.google.com/?cid=1',
       reviews: [{ name: 'places/ChIJTEST123456/reviews/r1', rating: 2, originalText: { text: 'اختبار: الطابور طويل مره' }, publishTime: '2026-11-20T10:00:00Z', authorAttribution: { displayName: 'زائر' }, googleMapsUri: 'https://www.google.com/maps/reviews/r1' },
                 { name: 'places/ChIJTEST123456/reviews/r2', rating: 5, text: { text: 'test: great food' }, publishTime: '2026-11-21T10:00:00Z' }] });
+    if (p === '/v1beta/models' && req.method === 'GET') return j({ models: [{ name: 'models/gemini-9-pro-preview', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/embed', supportedGenerationMethods: ['embedContent'] }] });
+    if (p.startsWith('/v1beta/models/') && p.endsWith(':generateContent')) {
+      assert.strictEqual(req.headers['x-goog-api-key'], 'gk');
+      if (p.includes('gemini-flash-latest')) return j({ error: { code: 404, message: 'model not found' } }, 404);
+      const b = JSON.parse(body); assert.ok(b.contents[0].parts[0].text);
+      return j({ candidates: [{ content: { parts: [{ text: 'تمام من جيميناي' }] } }], modelVersion: p.split('/').pop().split(':')[0] });
+    }
     if (p === '/search.json' && u.searchParams.get('engine') === 'youtube') return j({ video_results: [{ title: 'جولة في ونتر وندرلاند الرياض', link: 'https://www.youtube.com/watch?v=abcDEF12345' }, { title: 'طبخ كبسة', link: 'https://www.youtube.com/watch?v=zzzzzz99999' }] });
     if (p === '/search.json' && u.searchParams.get('engine') === 'youtube_video' && !u.searchParams.get('next_page_token')) return j({ comments_sorting_token: [{ title: 'Top comments', token: 'top' }, { title: 'Newest first', token: 'newest' }] });
     if (p === '/search.json' && u.searchParams.get('engine') === 'youtube_video') { assert.strictEqual(u.searchParams.get('next_page_token'), 'newest'); return j({ comments: [{ comment_id: 'c1', content: 'الألعاب حلوة بس الطوابير طويلة', published_date: '2 weeks ago', channel: { name: 'زائر' }, extracted_vote_count: 4 }] }); }

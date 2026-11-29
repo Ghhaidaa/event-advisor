@@ -381,7 +381,7 @@ async function apiFetch(path,body){
 }
 async function checkApi(){
  try{const r=await fetch('api/health',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;
-  API={ok:true,checked:true,auth:!!j.auth,sources:(j.sources||[]).concat([{id:'ai',label:'Anthropic (البحث في الويب والذكاء الاصطناعي)',platform:'ai',configured:!!(j.ai&&j.ai.configured),keyShape:j.ai&&j.ai.keyShape}]),ai:!!(j.ai&&j.ai.configured),version:j.version};
+  API={ok:true,checked:true,auth:!!j.auth,sources:(j.sources||[]).concat([{id:'ai',label:'الذكاء الاصطناعي ('+(j.ai&&j.ai.providers?[j.ai.providers.anthropic?'Claude':'',j.ai.providers.gemini?'Gemini':''].filter(Boolean).join(' ثم ')||'Claude أو Gemini':'Claude أو Gemini')+')',platform:'ai',configured:!!(j.ai&&j.ai.configured),keyShape:j.ai&&j.ai.keyShape}]),ai:!!(j.ai&&j.ai.configured),version:j.version};
   if(API.ai&&!SAMPLE){SAMPLE=serverSample();chatModeTxt()}
  }catch(e){API={ok:false,checked:true,auth:false,sources:[],ai:false}}
  render();
