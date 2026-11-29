@@ -35,3 +35,5 @@ services:
         value: claude-haiku-5-5
       - key: WEB_SEARCH_MAX_USES
         value: "5"
+      - key: CACHE_TTL_HOURS
+        value: "12"
