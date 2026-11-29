@@ -679,61 +679,35 @@ function statRec(t){
  return head;
 }
 function statPlain(t){
- const what=t.id==='stars'?'رضا الزوار (النجوم)':'مشاعر الزوار',by={source:'حسب المصدر',period:'حسب الفترة',aspect:'حسب موضوع الرأي',area:'حسب المنطقة',stars:'حسب موضوع الرأي'}[t.id]||'';
- if(t.sig)return 'نعم، '+what+' تختلف '+by+'، والفرق حقيقي ومو صدفة.';
- return 'لا، الفرق في '+what+' '+by+' صغير، وممكن يكون صدفة.';
+ const what=t.id==='stars'?'رضا الزوار':'آراء الزوار',by={source:'حسب المنصة',period:'حسب الفترة',aspect:'حسب موضوع الرأي',area:'حسب المنطقة',stars:'حسب موضوع الرأي'}[t.id]||'';
+ return what+' تختلف فعلًا '+by+'، والفرق مو صدفة.';
 }
-function statBars(t){
- /* شريط لكل فئة: نسبة السلبي/المحايد/الإيجابي داخلها، مع «الكل» كمرجع فوق */
- const cls={neg:'n',neu:'u',pos:'p',low:'n',mid:'u',high:'p'},ord=['neg','low','neu','mid','pos','high'].filter(k=>t.rowKeys.includes(k));
- const ix=k=>t.rowKeys.indexOf(k);
- const seg=(vals,tot)=>ord.map(k=>{const v=vals[ix(k)],w=tot?v/tot*100:0;return w?'<i class="'+cls[k]+'" style="width:'+w.toFixed(2)+'%" title="'+esc(t.rowLabels[ix(k)]+': '+v+' من '+tot+' ('+Math.round(w)+'%)')+'">'+(w>=9?Math.round(w)+'%':'')+'</i>':''}).join('');
- const badge=j=>{const k=t.colKeys[j],f=t.findings.filter(x=>x.col===k&&x.z>0);if(!t.sig||!f.length)return '';const bad=f.find(x=>isBad(x.row)),good=f.find(x=>isGood(x.row));
-  return bad?'<span class="sb bad">سلبي أكثر من المعتاد</span>':good?'<span class="sb good">إيجابي أكثر من المعتاد</span>':'<span class="sb">محايد أكثر من المعتاد</span>'};
- const order=t.colKeys.map((k,j)=>j).sort((a,b)=>{const nb=ix(ord[0]);return (t.table[nb][b]/t.colsTot[b])-(t.table[nb][a]/t.colsTot[a])});
- let h='<div class="sbars"><div class="sbrow all"><span class="sl">الكل <small>'+fmt(t.n)+' رأي</small></span><span class="sbar">'+seg(t.rowsTot,t.n)+'</span><span></span></div>';
- h+=order.map(j=>'<div class="sbrow"><span class="sl">'+esc(t.colLabels[j])+' <small>'+fmt(t.colsTot[j])+' رأي</small></span><span class="sbar">'+seg(t.table.map(r=>r[j]),t.colsTot[j])+'</span>'+badge(j)+'</div>').join('');
- h+='</div><div class="slegend small">'+ord.map(k=>'<span><i class="'+cls[k]+'"></i>'+esc(t.rowLabels[ix(k)])+'</span>').join('')+'<span>الفئات مرتبة من الأكثر سلبية</span></div>';
- return h;
+function statFocus(t){
+ /* نعرض الصف اللي فيه أوضح فرق: السلبي أو منخفض الرضا أولًا، وإلا الإيجابي */
+ const f=t.findings.find(x=>isBad(x.row)&&x.z>0)||t.findings.find(x=>isGood(x.row)&&x.z>0);
+ return f?f.row:null;
 }
-function statMeter(t){
- const lv=['ضعيفة جدًا','ضعيفة','متوسطة','قوية'],cur=lv.indexOf(t.strength);
- return '<div class="smeter"><span class="small">قوة العلاقة</span><span class="steps">'+lv.map((l,i)=>'<i class="'+(i<=cur?'on':'')+(i===cur?' cur':'')+'">'+l+'</i>').join('')+'</span></div>';
+function statChart(t){
+ const rk=statFocus(t);if(!rk)return '';
+ const i=t.rowKeys.indexOf(rk),bad=isBad(rk),what=t.id==='stars'?(bad?'تقييمات منخفضة':'تقييمات مرتفعة'):(bad?'آراء سلبية':'آراء إيجابية');
+ const cols=t.colKeys.map((k,j)=>({j,lab:t.colLabels[j],o:t.table[i][j],e:t.expected[i][j],z:t.residuals[i][j]})).sort((a,b)=>(b.o-b.e)-(a.o-a.e));
+ const mx=Math.max(...cols.map(c=>Math.max(c.o,c.e)),1);
+ return '<div class="sobs"><div class="soh"><b>'+esc(what)+' في كل '+esc(t.colName)+'</b><span class="slegend small"><span><i class="'+(bad?'n':'p')+'"></i>الفعلي</span><span><i class="ex"></i>المتوقع لو ما فيه فرق</span></span></div>'+
+  cols.map(c=>{const more=c.z>=1.96,less=c.z<=-1.96;
+   return '<div class="sorow"><span class="sl">'+esc(c.lab)+'</span><span class="sopair"><span class="sob '+(bad?'n':'p')+'" style="width:'+(c.o/mx*100).toFixed(1)+'%"><em>'+fmt(c.o)+'</em></span><span class="soe" style="width:'+(c.e/mx*100).toFixed(1)+'%"><em>'+fmt(Math.round(c.e))+'</em></span></span>'+
+   (more?'<span class="sb '+(bad?'bad':'good')+'">أكثر من المتوقع</span>':less?'<span class="sb">أقل من المتوقع</span>':'<span></span>')+'</div>'}).join('')+'</div>';
 }
 function statSection(){
  if(typeof STATS==='undefined')return '';
- const R=statRun(),T=R.tests,sel=T.find(t=>t.id===S.ui.stat&&t.ok)||T.find(t=>t.ok&&t.sig)||T.find(t=>t.ok)||T[0],view=S.ui.statView||'obs';
- let h='<div class="sec stat"><div class="sech"><h3>'+IC.bars('#6945F5')+'التحليل الإحصائي للعلاقات <small class="en">Statistical Relationship Analysis</small></h3><p>هل آراء الزوار تختلف فعلًا حسب المصدر أو الفترة أو الموضوع، ولا الفروق صدفة؟ فحصنا '+fmt(R.done)+' علاقات، و'+(R.sig?fmt(R.sig)+' منها فرقها حقيقي.':'ولا وحدة منها فرقها حقيقي.')+'</p></div>';
- h+='<div class="schips" role="tablist">'+T.map(t=>'<button type="button" role="tab" class="schip'+(t===sel?' on':'')+(t.ok?'':' off')+'" data-act="statSel" data-v="'+t.id+'"'+(t.ok?'':' title="'+esc(t.why)+'"')+'><b>'+esc(t.name.replace('مشاعر الزائر × ','المشاعر حسب ').replace('مستوى الرضا (النجوم) × ','النجوم حسب '))+'</b>'+(t.ok?(t.sig?chip('فرق حقيقي','gold'):chip('ممكن صدفة','')):chip('بيانات غير كافية',''))+'</button>').join('')+'</div>';
- if(!sel||!sel.ok){h+='<div class="empty">'+esc(sel?sel.why:'ما فيه بيانات كافية لأي اختبار.')+'</div></div>';return h}
- const t=sel;
- h+='<div class="sverd '+(t.sig?'yes':'no')+'">'+(t.sig?spark(20):IC.bubble('#777487'))+'<span><b>'+esc(statPlain(t))+'</b><span class="small">بناءً على '+fmt(t.n)+' رأي. العلاقة ما تعني إن واحد يسبّب الثاني.</span></span></div>';
- h+=statBars(t);
- h+=statMeter(t);
- const F=t.sig?t.findings.filter(f=>f.z>0&&!(f.row==='neu'||f.row==='mid')).slice(0,3):[];
- if(F.length)h+='<div class="sfind"><h4>وش لاحظنا؟</h4><ul>'+F.map(f=>'<li>'+esc(statFindTxt(t,f))+'</li>').join('')+'</ul></div>';
- h+='<div class="srec">'+spark(16)+'<span><b>وش نسوي؟</b> '+esc(statRec(t))+'</span></div>';
- /* الأرقام الإحصائية الكاملة لمن يبيها */
- const mName=t.method==='chi2'?'اختبار χ² للاستقلال'+(t.yates?' مع تصحيح Yates':''):t.method==='fisher'?'اختبار Fisher الدقيق (بديل χ²)':'اختبار التبديل Monte Carlo بـ'+fmt(t.iters)+' تكرار (بديل χ²)';
- const cellTxt=(i,j)=>view==='exp'?t.expected[i][j].toFixed(1):view==='pct'?pc(t.table[i][j]/t.colsTot[j]):fmt(t.table[i][j]);
- const notes=[];if(t.merged.length)notes.push('جمعنا الفئات اللي فيها أقل من ٥ آراء في «أخرى»: '+t.merged.join('، ')+'.');if(t.dropped)notes.push('استبعدنا '+t.dropped+' رأي من فئات قليلة جدًا.');
- if(t.method!=='chi2')notes.push(t.lowE+' من '+t.cells+' خانات المتوقع فيها أقل من ٥، فشرط χ² ما تحقق واستخدمنا '+(t.method==='fisher'?'Fisher الدقيق':'اختبار التبديل')+'.');
- else notes.push('شرط χ² متحقق: كل الخانات المتوقعة ١ أو أكثر، و'+(t.lowE?t.lowE+' بس':'ولا وحدة')+' أقل من ٥.');
- h+='<details class="more"><summary><span>الأرقام الإحصائية <small>· χ² وp-value والجدول، للمختصين</small></span></summary><div class="in">'+
-  '<div class="scards"><div><span>χ²</span><b>'+t.chi2.toFixed(2)+'</b><small>df = '+t.df+'</small></div><div><span>p-value</span><b><bdi dir="ltr">'+SFMT(t.pAdj)+'</bdi></b><small>قبل تصحيح Holm: <bdi dir="ltr">'+SFMT(t.p)+'</bdi></small></div><div><span>حجم العينة</span><b>'+fmt(t.n)+'</b><small>رأي</small></div><div><span>Cramér’s V</span><b>'+t.V.toFixed(2)+'</b><small>علاقة '+t.strength+'</small></div></div>'+
-  '<div class="shyp"><div><b>H₀</b> '+esc(t.rowName)+' مستقل عن '+esc(t.colName)+'.</div><div><b>H₁</b> '+esc(t.rowName)+' مرتبط بـ'+esc(t.colName)+'.</div><div class="small">الطريقة: '+esc(mName)+' · α = 0.05 · '+(t.sig?'p المصحّح أقل من 0.05: نرفض H₀':'p المصحّح 0.05 أو أكثر: ما نرفض H₀')+' · '+esc(t.note)+'</div></div>'+
-  '<div class="sview seg" role="group" aria-label="طريقة العرض">'+[['obs','الأعداد الملاحظة'],['exp','الأعداد المتوقعة'],['pct','النسبة داخل كل فئة']].map(([k,l])=>'<button type="button" data-act="statView" data-v="'+k+'" class="'+(view===k?'on':'')+'">'+l+'</button>').join('')+'</div>'+
-  '<div class="sheat"><table><thead><tr><th>'+esc(t.rowName)+' \\ '+esc(t.colName)+'</th>'+t.colLabels.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>المجموع</th></tr></thead><tbody>'+
-  t.table.map((row,i)=>'<tr><th>'+esc(t.rowLabels[i])+'</th>'+row.map((o,j)=>{const z=t.residuals[i][j],a=Math.min(1,Math.abs(z)/4).toFixed(2);
-   return '<td class="'+(Math.abs(z)>=1.96?'hi ':'')+(z>0?'up':'dn')+'" style="--a:'+a+'" title="'+esc(t.rowLabels[i]+' × '+t.colLabels[j]+': ملاحظ '+o+' · متوقع '+t.expected[i][j].toFixed(1)+' · الفرق المعياري '+z.toFixed(2))+'" tabindex="0">'+cellTxt(i,j)+'</td>'}).join('')+'<td class="tot">'+fmt(t.rowsTot[i])+'</td></tr>').join('')+
-  '<tr class="tot"><th>المجموع</th>'+t.colsTot.map(c=>'<td>'+fmt(c)+'</td>').join('')+'<td>'+fmt(t.n)+'</td></tr></tbody></table></div>'+
-  '<div class="slegend small"><span><i class="up"></i>أكثر من المتوقع</span><span><i class="dn"></i>أقل من المتوقع</span><span>الإطار = فرق واضح (|الفرق المعياري| ≥ 1.96)</span></div>'+
-  '<ul class="small">'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div></details>';
- h+='<details class="more"><summary><span>كيف نعرف إن الفرق حقيقي؟ <small>· شرح بدون مصطلحات</small></span></summary><div class="in small stack" style="gap:8px">'+
-  '<p>نقارن اللي صار فعلًا باللي كان بيصير لو '+esc(t.colName)+' ما له أي علاقة بـ'+esc(t.rowName)+'. إذا الفرق بينهم كبير لدرجة إن احتمال يجي بالصدفة أقل من ٥٪، نقول «فرق حقيقي».</p>'+
-  '<p>ولأننا فحصنا أكثر من علاقة، شدّدنا الشرط شوي، عشان ما نطلع بنتيجة بالصدفة.</p>'+
-  '<p>«قوة العلاقة» تقول لكم قد إيش الفرق مهم، مو بس إذا هو موجود: فرق حقيقي بس ضعيف ما يستاهل أولوية كبيرة.</p>'+
-  '<p>والفرق الحقيقي ما يعني سبب. مثلًا، لو الآراء السلبية أكثر في قوقل ماب، هذا ما يعني إن قوقل ماب هو اللي يخلّي الناس يزعلون. ممكن بس إن الزوار اللي عندهم شكوى يكتبون هناك أكثر.</p></div></details>';
+ /* الحساب كامل في stats.js. هنا نعرض فقط العلاقات اللي بياناتها كافية وفرقها حقيقي، وإلا نخفي القسم */
+ const T=statRun().tests.filter(t=>t.ok&&t.sig&&statFocus(t));
+ if(!T.length)return '';
+ const sel=T.find(t=>t.id===S.ui.stat)||T[0];
+ let h='<div class="sec stat"><div class="sech"><h3>'+IC.bars('#6945F5')+'وين تختلف آراء الزوار؟</h3><p>مقارنة بين اللي قاله الزوار فعلًا، واللي كنا بنتوقعه لو ما فيه أي فرق.</p></div>';
+ if(T.length>1)h+='<div class="schips" role="tablist">'+T.map(t=>'<button type="button" role="tab" class="schip'+(t===sel?' on':'')+'" data-act="statSel" data-v="'+t.id+'"><b>'+esc({source:'حسب المنصة',period:'حسب الفترة',aspect:'حسب موضوع الرأي',area:'حسب المنطقة',stars:'النجوم حسب الموضوع'}[t.id]||t.name)+'</b></button>').join('')+'</div>';
+ h+='<div class="sverd yes">'+spark(20)+'<span><b>'+esc(statPlain(sel))+'</b><span class="small">العلاقة ما تعني إن واحد يسبّب الثاني.</span></span></div>';
+ h+=statChart(sel);
+ h+='<div class="srec">'+spark(16)+'<span><b>وش نسوي؟</b> '+esc(statRec(sel))+'</span></div>';
  return h+'</div>';
 }
 /* للتحقق الخارجي (مثل مقارنة النتائج بـ scipy): يرجع نتائج الاختبارات الحالية للقراءة فقط */
