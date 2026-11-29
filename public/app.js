@@ -692,7 +692,7 @@ function statChart(t){
  const i=t.rowKeys.indexOf(rk),bad=isBad(rk),what=t.id==='stars'?(bad?'تقييمات منخفضة':'تقييمات مرتفعة'):(bad?'آراء سلبية':'آراء إيجابية');
  const cols=t.colKeys.map((k,j)=>({j,lab:t.colLabels[j],o:t.table[i][j],e:t.expected[i][j],z:t.residuals[i][j]})).sort((a,b)=>(b.o-b.e)-(a.o-a.e));
  const mx=Math.max(...cols.map(c=>Math.max(c.o,c.e)),1);
- return '<div class="sobs"><div class="soh"><b>'+esc(what)+' في كل '+esc(t.colName)+'</b><span class="slegend small"><span><i class="'+(bad?'n':'p')+'"></i>الفعلي</span><span><i class="ex"></i>المتوقع لو ما فيه فرق</span></span></div>'+
+ return '<div class="sobs"><div class="soh"><b>'+esc(what)+' '+esc({source:'حسب المنصة',period:'حسب الفترة',aspect:'حسب موضوع الرأي',area:'حسب المنطقة',stars:'حسب موضوع الرأي'}[t.id]||'')+'</b><span class="slegend small"><span><i class="'+(bad?'n':'p')+'"></i>الفعلي</span><span><i class="ex"></i>المتوقع لو ما فيه فرق</span></span></div>'+
   cols.map(c=>{const more=c.z>=1.96,less=c.z<=-1.96;
    return '<div class="sorow"><span class="sl">'+esc(c.lab)+'</span><span class="sopair"><span class="sob '+(bad?'n':'p')+'" style="width:'+(c.o/mx*100).toFixed(1)+'%"><em>'+fmt(c.o)+'</em></span><span class="soe" style="width:'+(c.e/mx*100).toFixed(1)+'%"><em>'+fmt(Math.round(c.e))+'</em></span></span>'+
    (more?'<span class="sb '+(bad?'bad':'good')+'">أكثر من المتوقع</span>':less?'<span class="sb">أقل من المتوقع</span>':'<span></span>')+'</div>'}).join('')+'</div>';
