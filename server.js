@@ -145,7 +145,7 @@ function serveStatic(req, res, url) {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('غير موجود'); }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
-      'Cache-Control': rel === '/index.html' ? 'no-cache' : 'public, max-age=300',
+      'Cache-Control': /\.(html|js|css)$/.test(rel) ? 'no-cache' : 'public, max-age=300',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin'
     });
