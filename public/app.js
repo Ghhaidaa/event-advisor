@@ -942,6 +942,7 @@ async function exportXLSX(){
 
 /* ================= تقرير PDF (يُرسم على canvas ويُكتب PDF يدويًا) ================= */
 let REP=null;
+const BLIMG=new Image();BLIMG.src='beyond-limits.png';
 function Doc(){
  const W=794,H=1123,SC=2,M=48,CW=W-2*M,INK='#16123A',MUT='#5E5A7E',ACC='#6945F5',LN='#E4DEF6';
  const pages=[];let c=null,y=0;
@@ -968,11 +969,12 @@ function Doc(){
  function finish(name){const n=pages.length;pages.forEach((cv,i)=>{c=cv.getContext('2d');c.fillStyle=LN;c.fillRect(M,H-40,CW,1);line('مستشار الفعالية · '+name+' · فريق beyond limits',M,CW,H-22,F(400,10.5),MUT);c.direction='ltr';c.textAlign='left';c.font=F(400,10.5);c.fillStyle=MUT;c.fillText((i+1)+' / '+n,M,H-22)})}
  page();
  function logoAt(x,yy,s){c.save();c.translate(x,yy);c.scale(s/48,s/48);c.fillStyle='#6945F5';c.fill(new Path2D(BUBBLE));c.fillStyle='#fff';[[12,23,8],[20,18,13],[28,13,18]].forEach(b=>{c.beginPath();if(c.roundRect)c.roundRect(b[0],b[1],5,b[2],2.5);else c.rect(b[0],b[1],5,b[2]);c.fill()});c.translate(37,0);c.scale(.46,.46);c.fillStyle='#FFBC42';c.fill(new Path2D(SPK));c.restore()}
- return {p,h2,box,kpis,bar,finish,pages,gap:n=>{y+=n},need,newPage:page,logoAt};
+ function imgAt(img,x,yy,h){try{if(img&&img.complete&&img.naturalWidth){const w=h*img.naturalWidth/img.naturalHeight;c.drawImage(img,x,yy,w,h);return w}}catch(e){}return 0}
+ return {p,h2,box,kpis,bar,finish,pages,gap:n=>{y+=n},need,newPage:page,logoAt,imgAt};
 }
 function buildReport(){
  const d=Doc(),c=V.cur,m=mode(),hl=headline(),st=V.stars,ev=E().name;
- d.logoAt(48,40,44);
+ d.logoAt(48,40,44);d.imgAt(BLIMG,104,52,24);
  d.p('تقرير المنظّم',{size:13,color:'#5E5A7E'});
  d.p(ev+' — ملخص للإدارة',{size:26,b:1,color:'#6945F5',after:2});
  d.p(plabel(S.ui.period)+(S.ui.plat!=='all'?' · '+PLAT[S.ui.plat]:'')+(S.ui.area!=='all'?' · '+areaName(S.ui.area):'')+' · '+(m==='live'?'الفعالية قائمة':'الفعالية انتهت')+' · '+dAr(today()),{size:12.5,color:'#5E5A7E',after:8});
