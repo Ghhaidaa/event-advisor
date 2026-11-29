@@ -20,6 +20,13 @@ const fake = http.createServer((req, res) => {
     if (p === '/v1/places/ChIJTEST123456') return j({ id: 'ChIJTEST123456', displayName: { text: 'مكان اختبار' }, rating: 4.1, userRatingCount: 900, googleMapsUri: 'https://maps.google.com/?cid=1',
       reviews: [{ name: 'places/ChIJTEST123456/reviews/r1', rating: 2, originalText: { text: 'اختبار: الطابور طويل مره' }, publishTime: '2026-11-20T10:00:00Z', authorAttribution: { displayName: 'زائر' }, googleMapsUri: 'https://www.google.com/maps/reviews/r1' },
                 { name: 'places/ChIJTEST123456/reviews/r2', rating: 5, text: { text: 'test: great food' }, publishTime: '2026-11-21T10:00:00Z' }] });
+    if (p === '/v1/chat/completions') {
+      const b = JSON.parse(body);
+      assert.strictEqual(req.headers.authorization, 'Bearer aslkey'); assert.strictEqual(b.model, 'saai-sa/ASL-4B-v1');
+      assert.deepStrictEqual([b.temperature, b.top_p, b.top_k, b.min_p, b.presence_penalty], [0.7, 0.8, 20, 0, 1.0]); assert.strictEqual(b.chat_template_kwargs.enable_thinking, false);
+      if (/افشل/.test(JSON.stringify(b.messages))) return j({ error: { message: 'model loading' } }, 503);
+      return j({ model: 'saai-sa/ASL-4B-v1', choices: [{ message: { role: 'assistant', content: '<think>\n\n</think>\n\nهلا، أكثر شكوى هي الزحام.' } }] });
+    }
     if (p === '/v1beta/models' && req.method === 'GET') return j({ models: [{ name: 'models/gemini-9-pro-preview', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/embed', supportedGenerationMethods: ['embedContent'] }] });
     if (p.startsWith('/v1beta/models/') && p.endsWith(':generateContent')) {
       assert.strictEqual(req.headers['x-goog-api-key'], 'gk');

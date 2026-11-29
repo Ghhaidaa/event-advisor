@@ -356,6 +356,32 @@ label.chk input{width:20px;height:20px;accent-color:var(--pur)}
 .docm{display:inline-flex;align-items:center;gap:5px;color:var(--gold2);background:var(--goldbg);border-radius:99px;padding:1px 10px}
 .pwbox{display:flex;gap:10px;align-items:end;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:14px 0}.pwbox .fld{flex:1 1 240px}
 .namebox .kwf{position:relative;margin-top:14px;display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:500;color:var(--ink)}.namebox .kwf input{width:100%;font-size:16px;padding:12px 14px;flex:none}
+.stat h3 small.en{font-size:13px;font-weight:500;color:var(--mut);margin-inline-start:6px}
+.schips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.schip{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:10px 14px;font:inherit;color:var(--ink);cursor:pointer;text-align:start;min-width:180px}
+.schip b{font-size:14px}.schip.on{border-color:var(--pur);background:var(--purbg)}.schip.off{opacity:.7}
+.sverd{display:flex;gap:10px;align-items:flex-start;border-radius:16px;padding:14px 16px;margin-bottom:12px;line-height:1.8}
+.sverd.yes{background:var(--goldbg)}.sverd.no{background:var(--bg);border:1px solid var(--line)}
+.scards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.scards>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.scards span{color:var(--mut);font-size:13px}.scards b{font-size:24px;font-variant-numeric:tabular-nums;direction:ltr;text-align:end}.scards small{color:var(--mut)}
+.shyp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:grid;gap:6px;margin-bottom:12px;line-height:1.8}
+.shyp b{color:var(--purtx);margin-inline-end:6px}
+.sview{margin-bottom:10px}
+.sheat{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.sheat table{border-collapse:separate;border-spacing:3px;width:100%;font-size:14px;text-align:center}
+.sheat th{font-weight:500;color:var(--mut);padding:6px;white-space:nowrap}
+.sheat td{padding:10px 8px;border-radius:10px;font-variant-numeric:tabular-nums;border:2px solid transparent;cursor:default}
+.sheat td.up{background:color-mix(in srgb,var(--gold) calc(var(--a)*70%),#fff)}
+.sheat td.dn{background:color-mix(in srgb,var(--pur) calc(var(--a)*35%),#fff)}
+.sheat td.hi{border-color:var(--ink)}
+.sheat td.tot,.sheat tr.tot td{background:var(--bg);color:var(--mut)}
+.slegend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 2px 12px}.slegend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-inline-end:5px;vertical-align:-1px}
+.slegend i.up{background:color-mix(in srgb,var(--gold) 60%,#fff)}.slegend i.dn{background:color-mix(in srgb,var(--pur) 30%,#fff)}
+.sfind h4{font-size:15px;margin:4px 0 6px}.sfind ul{margin:0;padding-inline-start:18px;line-height:1.9}
+.srec{display:flex;gap:8px;align-items:flex-start;background:var(--purbg);border-radius:16px;padding:12px 16px;margin:12px 0;line-height:1.8}.srec b{color:var(--purtx);margin-inline-end:6px}
+@media(max-width:720px){.scards{grid-template-columns:repeat(2,1fr)}}
+.aby{margin-top:8px;font-size:12px;color:var(--mut);display:flex;gap:4px;align-items:center}
 </style>
 </head>
 <body>
@@ -392,6 +418,7 @@ label.chk input{width:20px;height:20px;accent-color:var(--pur)}
 <script src="data.js"></script>
 <script src="engine.js"></script>
 <script src="gea.js"></script>
+<script src="stats.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

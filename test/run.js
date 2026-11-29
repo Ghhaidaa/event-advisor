@@ -102,6 +102,17 @@ const fake = require('./fake-upstream');
     const t = await ai3.test(); assert.match(t.message, /Gemini يعمل/);
     delete process.env.ANTHROPIC_API_KEY; const r2 = await ai3.complete('hi'); assert.strictEqual(r2.provider, 'gemini');
     process.env.ANTHROPIC_API_KEY = old; delete process.env.GEMINI_API_KEY; console.log('✓ Gemini المجاني: بديل تلقائي لما رصيد Claude خالص'); }
+  { process.env.ASL_BASE_URL = F + '/v1/'; process.env.ASL_API_KEY = 'aslkey'; process.env.GEMINI_API_KEY = 'gk';
+    const ai4 = require('../lib/ai');
+    const a = await ai4.complete([{ role: 'user', content: 'وش أكثر شكوى؟' }], { purpose: 'chat', system: 's' });
+    assert.strictEqual(a.provider, 'asl'); assert.strictEqual(a.text, 'هلا، أكثر شكوى هي الزحام.', 'يشيل وسوم التفكير');
+    const cls = await ai4.complete('صنّف', {}); assert.notStrictEqual(cls.provider, 'asl', 'التصنيف يظل على Claude/Gemini');
+    const fb = await ai4.complete('افشل', { purpose: 'chat' }); assert.strictEqual(fb.provider, 'gemini'); assert.match(fb.note, /أصل \| ASL ما رد/);
+    assert.match((await ai4.testAsl()).message, /أصل \| ASL يعمل/);
+    const hj = await call('/api/test', { source: 'asl' }); assert.strictEqual(hj.json.status, 'ok', JSON.stringify(hj.json));
+    const via = await call('/api/ai', { messages: [{ role: 'user', content: 'سؤال' }], purpose: 'chat' }); assert.strictEqual(via.json.provider, 'asl');
+    delete process.env.ASL_BASE_URL; delete process.env.ASL_API_KEY; delete process.env.GEMINI_API_KEY;
+    console.log('✓ أصل | ASL: المساعد يستخدمه بإعدادات النموذج الموصى بها، مع بديل عند تعطله'); }
   console.log('✓ يوتيوب: تعليقات الفيديوهات اللي عنوانها يطابق الفعالية بس');
   console.log('✓ كلمات البحث: أماكن إضافية في قوقل ماب، ومنشورات X وريديت من بحث قوقل');
 

@@ -27,6 +27,10 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: ASL_BASE_URL
+        sync: false
+      - key: ASL_API_KEY
+        sync: false
       - key: ANTHROPIC_MODEL
         value: claude-haiku-5-5
       - key: WEB_SEARCH_MAX_USES

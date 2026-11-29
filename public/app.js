@@ -274,6 +274,7 @@ function renderResults(){
  const fc=V.issues.slice(0,2).map(o=>findCard(o,false)).concat(V.goods.slice(0,1).map(o=>findCard(o,true)));
  h+='<div class="sec"><div class="sech"><h3>'+spark(18)+'أبرز النتائج</h3><p>كل نتيجة تجاوب: وش صار، ليش يهم، ووش تسوون.</p></div>'+(fc.length?'<div class="find">'+fc.join('')+'</div>':'<div class="empty">ما فيه نتيجة تكررت بما يكفي في هذا النطاق.</div>')+'</div>';
  h+='<div class="sec"><div class="sech"><h3>المواضيع المتكررة</h3><p>كل موضوع: كم مرة أشاد فيه الزوار وكم مرة اشتكوا منه.</p></div>'+themes()+'</div>';
+ h+=statSection();
  h+=docSection();
  h+='<div class="sec"><div class="sech"><h3>تفاصيل لمن يبيها</h3></div>'+moreSections()+'</div>';
  h+='<div class="sec row between"><p class="small" style="max-width:62ch">الأرقام آراء الزوار كما وردت في البيانات، وليست عدد الحضور أو المبيعات أو وقت الانتظار الفعلي.</p><button class="btn pri" type="button" data-act="go" data-v="decisions">الخطوة الجاية: وش نسوي ←</button></div>';
@@ -383,12 +384,12 @@ async function apiFetch(path,body,timeoutMs){
 }
 async function checkApi(){
  try{const r=await fetch('api/health',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j||!j.ok)throw 0;
-  API={ok:true,checked:true,auth:!!j.auth,sources:(j.sources||[]).concat([{id:'ai',label:'الذكاء الاصطناعي ('+(j.ai&&j.ai.providers?[j.ai.providers.anthropic?'Claude':'',j.ai.providers.gemini?'Gemini':''].filter(Boolean).join(' ثم ')||'Claude أو Gemini':'Claude أو Gemini')+')',platform:'ai',configured:!!(j.ai&&j.ai.configured),keyShape:j.ai&&j.ai.keyShape}]),ai:!!(j.ai&&j.ai.configured),version:j.version};
+  API={ok:true,checked:true,auth:!!j.auth,asl:!!(j.ai&&j.ai.providers&&j.ai.providers.asl),sources:(j.sources||[]).concat([{id:'asl',label:'أصل | ASL (مساعد المنظّم)',platform:'ai',configured:!!(j.ai&&j.ai.providers&&j.ai.providers.asl)},{id:'ai',label:'الذكاء الاصطناعي للتصنيف والاحتياط ('+(j.ai&&j.ai.providers?[j.ai.providers.anthropic?'Claude':'',j.ai.providers.gemini?'Gemini':''].filter(Boolean).join(' ثم ')||'Claude أو Gemini':'Claude أو Gemini')+')',platform:'ai',configured:!!(j.ai&&j.ai.configured),keyShape:j.ai&&j.ai.keyShape}]),ai:!!(j.ai&&j.ai.configured),version:j.version};
   if(API.ai&&!SAMPLE){SAMPLE=serverSample();chatModeTxt()}
  }catch(e){API={ok:false,checked:true,auth:false,sources:[],ai:false}}
  render();
 }
-function serverSample(){const f=async(input)=>{const j=await apiFetch('api/ai',{messages:typeof input==='string'?[{role:'user',content:input}]:input,maxTokens:1500},25000);if(!String(j.text||'').trim())throw Object.assign(new Error('رد فاضي'),{code:'empty'});return {text:j.text,provider:j.provider,model:j.model}};f.server=true;return f}
+function serverSample(){const f=async(input)=>{const j=await apiFetch('api/ai',{messages:typeof input==='string'?[{role:'user',content:input}]:input,maxTokens:1500,purpose:'chat'},API.asl?170000:25000);if(!String(j.text||'').trim())throw Object.assign(new Error('رد فاضي'),{code:'empty'});return {text:j.text,provider:j.provider,model:j.model,note:j.note}};f.server=true;return f}
 function askPassword(){
  openModal('كلمة مرور الموقع','<p>هذا الموقع محمي بكلمة مرور حتى لا يستهلك غيركم رصيد المفاتيح. اكتبوها مرة وحدة لهذي الجلسة.</p><label class="fld">كلمة المرور<input type="text" id="pwIn" autocomplete="current-password" style="-webkit-text-security:disc"></label>','<button class="btn pri" type="button" data-act="pwSave">دخول</button>');
  setTimeout(()=>{try{$('pwIn').focus()}catch(e){}},50);
@@ -408,7 +409,7 @@ async function testSource(id){
  save();renderData();
 }
 function syncOverlay(){
- const el=$('run'),srcs=API.sources.filter(s=>s.configured&&s.id!=='ai');
+ const el=$('run'),srcs=API.sources.filter(s=>s.configured&&s.platform!=='ai');
  const res=SYNC&&SYNC.out?SYNC.out.results:null;
  const line=s=>{const r=res&&res.find(x=>x.source===s.id),st=r?r.status:'running',lab=ST[st]||ST.error;
   return '<div class="rst on"><span class="ic">'+(st==='running'?think(28):st==='ok'?IC.bars('#6945F5'):IC.warn('#D64A3A'))+'</span><span><b>'+esc(s.label)+'</b><span>'+esc(r?(r.message+(r.meta&&r.meta.note?' '+r.meta.note:'')):'نطلب الآراء من المصدر…')+'</span></span><span class="num">'+(r?fmt(r.count):'')+'</span></div>'};
@@ -422,7 +423,7 @@ async function doSync(){
  if(!API.ok||SYNC&&SYNC.running)return;
  const e=E(),p=profile(),payload=syncPayload();
  if(!payload.name&&!payload.mapsUrl){toast('أضيفوا اسم الفعالية أو رابط قوقل ماب.');return}
- if(!API.sources.some(s=>s.configured&&s.id!=='ai')){toast('ما فيه أي مصدر مضاف في إعدادات الخادم.');return}
+ if(!API.sources.some(s=>s.configured&&s.platform!=='ai')){toast('ما فيه أي مصدر مضاف في إعدادات الخادم.');return}
  SYNC={running:true};syncOverlay();
  try{
   const out=await apiFetch('api/collect',{event:payload});
@@ -559,7 +560,7 @@ async function startAgent(place,noPlace){
   DISC={running:false,name:e.name,out};
   if(out.status==='ambiguous'){discOverlay();return}
   applyDiscovery(e,out);save();discOverlay();
-  const hasSrc=API.sources.some(s=>s.configured&&s.id!=='ai');
+  const hasSrc=API.sources.some(s=>s.configured&&s.platform!=='ai');
   if(hasSrc&&out.status!=='unavailable')setTimeout(()=>{if(DISC&&!DISC.running){DISC=null;doSync()}},1100);
  }catch(err){DISC={running:false,name:e.name,place:place||null,noPlace:!!noPlace,auth:err.code==='auth',error:err.message};discOverlay()}
 }
@@ -649,6 +650,72 @@ function docInsights(){
  const A={};let n=0;
  ds.forEach(d=>d.paras.forEach(t=>{n++;const c=EA.classify(t,null);(c.aspects||[]).forEach(x=>{if(!ASP[x.a])return;const o=A[x.a]=A[x.a]||{a:x.a,n:0,neg:0,pos:0,ex:[]};o.n++;if(x.p==='neg'||x.p==='mix')o.neg++;if(x.p==='pos')o.pos++;if(o.ex.length<3)o.ex.push({doc:d.name,type:d.type,text:t})})}));
  const v={docs:ds.length,paras:n,aspects:Object.values(A).sort((p,q)=>q.n-p.n)};DOCI={key,v};return v;
+}
+/* ================= التحليل الإحصائي للعلاقات (χ²) — الحساب في stats.js ================= */
+let STR=null;
+function statLabels(){const L={};Object.keys(PLAT).forEach(k=>L[k]=PLAT[k]);AK.forEach(a=>L[a]=ASP[a].label);(EA.AREAS||[]).forEach(a=>L[a[0]]=a[1]);V.periods.forEach(p=>L[p]=plabel(p));return L}
+function statRun(){
+ const sc=B.items.filter(i=>(S.ui.plat==='all'||i.platform===S.ui.plat)&&(S.ui.area==='all'||i.areas.includes(S.ui.area))&&(S.ui.period==='all'||i.period===S.ui.period));
+ const key=sc.length+'|'+S.ui.plat+S.ui.area+S.ui.period+'|'+sc.reduce((s,i)=>s+(i.sent||'').length+(i.aspects||[]).length,0);
+ if(STR&&STR.key===key)return STR.v;
+ const v=STATS.run(sc,{label:statLabels()});STR={key,v};return v;
+}
+const SFMT=x=>x==null?'—':x<0.001?'< 0.001':x.toFixed(3);
+const isBad=k=>k==='neg'||k==='low',isGood=k=>k==='pos'||k==='high';
+function statFindTxt(t,f){
+ const what=t.id==='stars'?(isBad(f.row)?'رضاهم منخفض':isGood(f.row)?'رضاهم مرتفع':'رضاهم متوسط'):(f.row==='neg'?'سلبية':f.row==='pos'?'إيجابية':'محايدة');
+ const dir=f.z>0?'أكثر':'أقل';
+ return '«'+f.colLabel+'»: الآراء '+(t.id==='stars'?'اللي ':'ال')+what+' '+dir+' من المتوقع، '+fmt(f.obs)+' من '+fmt(f.colN)+' ('+pc(f.share)+') مقابل '+pc(f.restShare)+' في باقي الفئات.';
+}
+function statRec(t){
+ if(!t.sig)return 'الفروق هنا ممكن تكون صدفة، فلا تبنون عليها قرار. تابعوا المؤشر مع زيادة الآراء.';
+ const f=t.findings.find(x=>isBad(x.row)&&x.z>0),g=t.findings.find(x=>isGood(x.row)&&x.z>0);
+ if(!f)return g?'«'+g.colLabel+'» نقطة قوة واضحة. حافظوا على اللي تسوونه فيها وانقلوه للفئات الثانية.':'العلاقة موجودة بس بدون فئة سلبية بارزة. راجعوا الجدول لتشوفون مكان الفرق.';
+ const head='ابدؤوا بـ«'+f.colLabel+'» لأن السلبي فيها '+pc(f.share)+' مقابل '+pc(f.restShare)+' في الباقي. ';
+ if((t.id==='aspect'||t.id==='stars')&&ASP[f.col])return head+ASP[f.col].now;
+ if(t.id==='source')return head+'تابعوا هالقناة بشكل خاص: ردّوا على المنشورات فيها، وشوفوا وش يميّز جمهورها أو نوع التجربة اللي يتكلمون عنها.';
+ if(t.id==='period')return head+'قارنوا وش اختلف في هالفترة: الازدحام، الأسعار، ساعات التشغيل، أو تجارب جديدة انضافت.';
+ if(t.id==='area')return head+'زوروا المنطقة وتحققوا من تجربتها على الأرض، وقارنوها بأحسن منطقة عندكم.';
+ return head;
+}
+function statSection(){
+ if(typeof STATS==='undefined')return '';
+ const R=statRun(),T=R.tests,sel=T.find(t=>t.id===S.ui.stat&&t.ok)||T.find(t=>t.ok&&t.sig)||T.find(t=>t.ok)||T[0],view=S.ui.statView||'obs';
+ let h='<div class="sec stat"><div class="sech"><h3>'+IC.bars('#6945F5')+'التحليل الإحصائي للعلاقات <small class="en">Statistical Relationship Analysis</small></h3><p>اختبار مربع كاي للاستقلال (χ²) على آراء الزوار الفعلية: '+fmt(R.done)+' اختبارات، منها '+fmt(R.sig)+' فيها علاقة دالة عند α = 0.05 بعد تصحيح Holm.</p></div>';
+ h+='<div class="schips" role="tablist">'+T.map(t=>'<button type="button" role="tab" class="schip'+(t===sel?' on':'')+(t.ok?'':' off')+'" data-act="statSel" data-v="'+t.id+'"'+(t.ok?'':' title="'+esc(t.why)+'"')+'><b>'+esc(t.name)+'</b>'+(t.ok?(t.sig?chip('علاقة دالة','gold'):chip('غير دالة','')):chip('بيانات غير كافية',''))+'</button>').join('')+'</div>';
+ if(!sel||!sel.ok){h+='<div class="empty">'+esc(sel?sel.why:'ما فيه بيانات كافية لأي اختبار.')+'</div></div>';return h}
+ const t=sel,mName=t.method==='chi2'?'اختبار χ² للاستقلال'+(t.yates?' مع تصحيح Yates':''):t.method==='fisher'?'اختبار Fisher الدقيق (بديل χ²)':'اختبار التبديل Monte Carlo بـ'+fmt(t.iters)+' تكرار (بديل χ²)';
+ h+='<div class="sverd '+(t.sig?'yes':'no')+'">'+(t.sig?spark(18):IC.bubble('#777487'))+'<span><b>'+(t.sig?'فيه علاقة ذات دلالة إحصائية':'ما فيه دليل كافٍ على علاقة ذات دلالة إحصائية')+'</b> بين '+esc(t.rowName)+' و'+esc(t.colName)+' (<bdi dir="ltr">p<sub>adj</sub> '+(t.pAdj<0.001?'< 0.001':'= '+t.pAdj.toFixed(3)+(t.sig?' < ':' ≥ ')+'0.05')+'</bdi>). العلاقة الإحصائية ما تعني إن واحد يسبّب الثاني.</span></div>';
+ h+='<div class="scards"><div><span>χ²</span><b>'+t.chi2.toFixed(2)+'</b><small>df = '+t.df+'</small></div><div><span>p-value</span><b><bdi dir="ltr">'+SFMT(t.pAdj)+'</bdi></b><small>قبل تصحيح Holm: <bdi dir="ltr">'+SFMT(t.p)+'</bdi></small></div><div><span>حجم العينة</span><b>'+fmt(t.n)+'</b><small>رأي</small></div><div><span>Cramér’s V</span><b>'+t.V.toFixed(2)+'</b><small>علاقة '+t.strength+'</small></div></div>';
+ h+='<div class="shyp"><div><b>H₀</b> '+esc(t.rowName)+' مستقل عن '+esc(t.colName)+': توزيع '+esc(t.rowName)+' نفسه في كل الفئات.</div><div><b>H₁</b> '+esc(t.rowName)+' مرتبط بـ'+esc(t.colName)+': التوزيع يختلف بين فئة وثانية.</div><div class="small">الطريقة: '+esc(mName)+' · مستوى الدلالة α = 0.05 · '+esc(t.note)+'</div></div>';
+ const cellTxt=(i,j)=>view==='exp'?t.expected[i][j].toFixed(1):view==='pct'?pc(t.table[i][j]/t.colsTot[j]):fmt(t.table[i][j]);
+ h+='<div class="sview seg" role="group" aria-label="طريقة العرض">'+[['obs','الأعداد الملاحظة'],['exp','الأعداد المتوقعة'],['pct','النسبة داخل كل فئة']].map(([k,l])=>'<button type="button" data-act="statView" data-v="'+k+'" class="'+(view===k?'on':'')+'">'+l+'</button>').join('')+'</div>';
+ h+='<div class="sheat"><table><thead><tr><th>'+esc(t.rowName)+' \\ '+esc(t.colName)+'</th>'+t.colLabels.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>المجموع</th></tr></thead><tbody>'+
+  t.table.map((row,i)=>'<tr><th>'+esc(t.rowLabels[i])+'</th>'+row.map((o,j)=>{const z=t.residuals[i][j],a=Math.min(1,Math.abs(z)/4).toFixed(2);
+   return '<td class="'+(Math.abs(z)>=1.96?'hi ':'')+(z>0?'up':'dn')+'" style="--a:'+a+'" title="'+esc(t.rowLabels[i]+' × '+t.colLabels[j]+': ملاحظ '+o+' · متوقع '+t.expected[i][j].toFixed(1)+' · الفرق المعياري '+z.toFixed(2))+'" tabindex="0">'+cellTxt(i,j)+'</td>'}).join('')+'<td class="tot">'+fmt(t.rowsTot[i])+'</td></tr>').join('')+
+  '<tr class="tot"><th>المجموع</th>'+t.colsTot.map(c=>'<td>'+fmt(c)+'</td>').join('')+'<td>'+fmt(t.n)+'</td></tr></tbody></table></div>';
+ h+='<div class="slegend small"><span><i class="up"></i>أكثر من المتوقع</span><span><i class="dn"></i>أقل من المتوقع</span><span>الإطار = فرق واضح (|الفرق المعياري| ≥ 1.96). مرّروا على أي خانة لتشوفون المتوقع.</span></div>';
+ const F=t.findings.slice(0,4);
+ h+='<div class="sfind"><h4>وش يعني هذا؟</h4>'+(F.length?'<ul>'+F.map(f=>'<li>'+esc(statFindTxt(t,f))+'</li>').join('')+'</ul>':'<p>ما فيه خانة تبعد عن المتوقع بشكل واضح.</p>')+(t.sig?'':'<p class="small">الخانات اللي تبان مختلفة هنا ما تكفي، بعد تصحيح الاختبارات المتعددة، لنقول إن فيه علاقة.</p>')+'</div>';
+ h+='<div class="srec">'+spark(16)+'<span><b>التوصية</b> '+esc(statRec(t))+'</span></div>';
+ const notes=[];if(t.merged.length)notes.push('جمعنا الفئات اللي فيها أقل من ٥ آراء في «أخرى»: '+t.merged.join('، ')+'.');if(t.dropped)notes.push('استبعدنا '+t.dropped+' رأي من فئات قليلة جدًا.');
+ if(t.method!=='chi2')notes.push(t.lowE+' من '+t.cells+' خانات المتوقع فيها أقل من ٥، فشرط χ² ما تحقق واستخدمنا '+(t.method==='fisher'?'Fisher الدقيق':'اختبار التبديل')+'.');
+ else notes.push('شرط χ² متحقق: كل الخانات المتوقعة ١ أو أكثر، و'+(t.lowE?t.lowE+' بس':'ولا وحدة')+' أقل من ٥.');
+ h+='<details class="more"><summary><span>شرح مبسّط لمن ما درس إحصاء</span></summary><div class="in small stack" style="gap:8px">'+
+  '<p>نسأل: هل '+esc(t.rowName)+' يختلف من '+esc(t.colName)+' لثاني، ولا الفروق اللي نشوفها ممكن تجي بالصدفة؟</p>'+
+  '<p><b>المتوقع</b> هو عدد الآراء اللي كنا بنشوفه في كل خانة لو ما فيه أي علاقة. <b>χ²</b> يجمع الفرق بين الملاحظ والمتوقع، وكل ما كبر كان الفرق أوضح.</p>'+
+  '<p><b>p-value</b> هي احتمال نشوف فرق بهالحجم أو أكبر لو ما فيه علاقة أصلًا. إذا أقل من 0.05 نقول فيه علاقة دالة. ولأننا نسوي أكثر من اختبار، صححناها بطريقة Holm عشان ما نلقى علاقة بالصدفة.</p>'+
+  '<p><b>Cramér’s V</b> يقيس قوة العلاقة من 0 (ما فيه) إلى 1 (قوية جدًا). أقل من 0.1 ضعيفة جدًا، ومن 0.3 وفوق قوية.</p>'+
+  '<p>العلاقة الإحصائية ما تعني سبب ونتيجة. مثلًا، لو الأسعار أكثر موضوع سلبي، هذا ما يعني إن الأسعار هي اللي خلّت الزوار يزعلون من كل شي.</p>'+
+  '<ul>'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div></details>';
+ return h+'</div>';
+}
+/* للتحقق الخارجي (مثل مقارنة النتائج بـ scipy): يرجع نتائج الاختبارات الحالية للقراءة فقط */
+window.eaStats=()=>statRun();
+function statJSON(){
+ if(typeof STATS==='undefined')return null;const R=statRun();
+ return {method:'Chi-Square test of independence, alpha=0.05, Holm correction',tests:R.tests.map(t=>t.ok?{name:t.name,n:t.n,test:t.method,chi2:+t.chi2.toFixed(3),df:t.df,p:+t.p.toPrecision(3),p_adjusted:+t.pAdj.toPrecision(3),cramers_v:+t.V.toFixed(3),significant:t.sig,
+  findings:t.findings.slice(0,3).map(f=>statFindTxt(t,f)),recommendation:statRec(t)}:{name:t.name,not_run:t.why})};
 }
 function docMeta(a){const o=docInsights().aspects.find(x=>x.a===a);return o?'<span class="docm">'+spark(13)+'مستنداتكم الداخلية تذكره في '+fmt(o.n)+' فقرة'+(o.neg?' ('+fmt(o.neg)+' سلبية)':'')+'</span>':''}
 function docSection(){
@@ -906,6 +973,8 @@ function buildReport(){
  if(per.length>1){d.h2('الشكاوى عبر الفترات');const mx=Math.max(...per.map(p=>p.s.negAny/p.s.N),.1);per.forEach(p=>d.bar(plabel(p.id),p.s.negAny/p.s.N/mx,pc(p.s.negAny/p.s.N)+'  ('+p.s.N+' رأيًا)','#D9483B'));d.p('الفترات تقريبية كما يعرضها قوقل ماب.',{size:11.5,color:'#5E5A7E'})}
  if(V.recs.length>3){d.h2('بقية التوصيات');V.recs.slice(3).forEach(r=>d.p('• '+r.verb+' ('+r.prio+'): '+actTxt(r),{size:12.5,after:2}))}
  if(E().plan.length){d.h2('خطتكم');E().plan.forEach(p=>d.p('• '+p.title+' — '+(p.status==='done'?'نُفّذت '+dAr(p.doneAt):'مخطط لها')+' · '+(p.team||''),{size:12.5,after:2}))}
+ if(typeof STATS!=='undefined'){const SR=statRun(),ok=SR.tests.filter(t=>t.ok);if(ok.length){d.h2('التحليل الإحصائي للعلاقات (χ²)');d.p('اختبار الاستقلال عند α = 0.05 مع تصحيح Holm. العلاقة الإحصائية لا تعني سببًا.',{size:11.5,color:'#5E5A7E'});
+  ok.forEach(t=>{d.p(t.name+': '+(t.sig?'علاقة دالة':'غير دالة')+' · χ² = '+t.chi2.toFixed(2)+' · df = '+t.df+' · p المصحّح = '+SFMT(t.pAdj)+' · V = '+t.V.toFixed(2)+' · ن = '+t.n,{size:12,after:1});if(t.sig)d.p('التوصية: '+statRec(t),{size:11.5,color:'#5E5A7E'})})}}
  const di=docInsights();
  if(di.docs){d.h2('ما تقوله مستنداتكم الداخلية');d.p('من '+fmt(di.docs)+' مستند ('+fmt(di.paras)+' فقرة). ما تنحسب ضمن آراء الزوار.',{size:12,color:'#5E5A7E'});
   if(di.aspects.length){const mx=Math.max(...di.aspects.map(o=>o.n));di.aspects.slice(0,8).forEach(o=>d.bar(ASP[o.a].label,o.n/mx,fmt(o.n)+' فقرة'+(o.neg?' · '+fmt(o.neg)+' سلبية':''),'#6945F5'))}
@@ -956,7 +1025,8 @@ async function openReport(){
 let CH=[],chatBusy=false;
 function chatAdd(kind,html){const el=document.createElement('div');el.className='m '+kind;el.innerHTML=html;$('chatLog').appendChild(el);$('chatLog').scrollTop=1e9;return el}
 function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^[-•]\s+(.*)$/gm,'• $1').replace(/\n/g,'<br>')}
-function chatModeTxt(){$('chatMode').textContent=SAMPLE?'يجاوب بالذكاء الاصطناعي من بياناتكم':'يجاوب بالقواعد من بياناتكم (الذكاء الاصطناعي غير متاح هنا)'}
+const PROVN={asl:'أصل | ASL',anthropic:'Claude',gemini:'Gemini'};
+function chatModeTxt(){$('chatMode').textContent=SAMPLE?(API.asl?'يعمل بنموذج أصل | ASL السعودي من بياناتكم':'يجاوب بالذكاء الاصطناعي من بياناتكم'):'يجاوب بالقواعد من بياناتكم (الذكاء الاصطناعي غير متاح هنا)';const t=document.querySelector('#chat .ch b');if(t)t.textContent=API.asl?'أصل | ASL · مساعد المنظّم':'مساعد المنظّم'}
 function summaryJSON(){
  const c=V.cur;
  return {event:E().name,status:mode()==='live'?'قائمة':'انتهت',scope:{period:plabel(S.ui.period),platform:S.ui.plat==='all'?'الكل':PLAT[S.ui.plat],area:S.ui.area==='all'?'الكل':areaName(S.ui.area)},
@@ -970,6 +1040,7 @@ function summaryJSON(){
   periods:V.per.map(p=>({period:plabel(p.id),opinions:p.s.N,complained_pct:p.s.N?Math.round(p.s.negAny/p.s.N*100):null})),
   areas:V.areas.slice(0,8).map(a=>({area:a.name,mentions:a.n,pos:a.pos,neg:a.neg})),
   data_quality:{kept:B.log.kept,excluded_off_topic:B.log.off,truncated:B.log.truncated||B.log.trunc,captions:B.log.captions,labels:B.log.src},
+  statistical_relationships:statJSON(),
   internal_documents:(()=>{const di=docInsights();return di.docs?{documents:(E().docs||[]).map(d=>({name:d.name,type:DOCT[d.type]})),aspects:di.aspects.slice(0,8).map(o=>({label:ASP[o.a].label,paragraphs:o.n,negative:o.neg,example:o.ex[0].text.slice(0,200)}))}:null})(),
   note:'آراء الزوار من مصادرها الأصلية (تاريخية مجمّعة سابقًا أو مسحوبة تلقائيًا)، والمستندات الداخلية سياق داعم لا يُحسب رأي زائر. الفترات في قوقل ماب تقريبية.'};
 }
@@ -983,9 +1054,12 @@ async function aiAnswer(q,bubble){
   'قواعد: خذ الأرقام من الأدوات فقط (get_summary وsearch_reviews) ولا تخترع أي رقم. اذكر حجم العينة. البيانات مجمّعة مسبقًا وليست مباشرة. إذا ما تكفي البيانات قل ذلك بصراحة. اقترح خطوة عملية حين يناسب. مفاتيح الجوانب: '+AK.join(', ')+'.';
  if(SAMPLE.server){
   const seen=new Set(),rel=searchItems({query:q}).concat(searchItems({})).filter(x=>!seen.has(x.text)&&seen.add(x.text)).slice(0,12);
-  const ctx='بيانات التحليل الحالية (JSON):\n'+JSON.stringify(summaryJSON())+'\n\nأمثلة من آراء الزوار:\n'+JSON.stringify(rel);
+  /* نموذج أصل صغير (4B): نختصر السياق عشان يرد أسرع، بدون ما نغيّر أي رقم */
+  const trimJ=(o,n)=>Array.isArray(o)?o.slice(0,n).map(x=>trimJ(x,n)):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,trimJ(v,n)])):o;
+  const sj=API.asl?trimJ(summaryJSON(),5):summaryJSON(),ex=API.asl?rel.slice(0,6):rel;
+  const ctx='بيانات التحليل الحالية (JSON):\n'+JSON.stringify(sj)+'\n\nأمثلة من آراء الزوار:\n'+JSON.stringify(ex);
   CH.push({role:'user',content:(CH.length?'':intro.replace('من الأدوات فقط (get_summary وsearch_reviews)','من البيانات المرفقة فقط')+'\n\n')+ctx+'\n\nسؤال المنظّم: '+q});
-  const r=await SAMPLE(CH);bubble.innerHTML=md(r.text||'');CH.push({role:'assistant',content:r.text||'—'});
+  const r=await SAMPLE(CH);bubble.innerHTML=md(r.text||'')+'<div class="aby">'+spark(11)+'أجاب: '+esc(PROVN[r.provider]||r.provider||'الذكاء الاصطناعي')+(r.note?' · '+esc(r.note):'')+'</div>';CH.push({role:'assistant',content:r.text||'—'});
   if(CH.length>8)CH=CH.slice(-6).filter((m,i)=>i>0||m.role==='user');
   return;
  }
@@ -1025,7 +1099,7 @@ async function chatSend(q){
  q=String(q||'').trim();if(!q||chatBusy)return;chatBusy=true;$('chatIn').value='';
  chatAdd('u',esc(q));const b=chatAdd('a','<span class="row" style="gap:6px" aria-label="يفكّر">'+think(24)+'<span class="small">يفكّر…</span></span>');
  try{
-  if(SAMPLE){try{await aiAnswer(q,b)}catch(e){CH.pop();if(e&&e.code==='not_granted'){SAMPLE=null;chatModeTxt()}b.innerHTML=ruleAnswer(q)+'<div class="small">(جاوبت بالقواعد لأن الذكاء الاصطناعي '+(e&&e.code==='timeout'?'تأخر أكثر من ٢٥ ثانية':'ما اشتغل'+(e&&e.message?': '+esc(String(e.message).slice(0,120)):''))+')</div>'}}
+  if(SAMPLE){try{await aiAnswer(q,b)}catch(e){CH.pop();if(e&&e.code==='not_granted'){SAMPLE=null;chatModeTxt()}b.innerHTML=ruleAnswer(q)+'<div class="small">(جاوبت بالقواعد لأن الذكاء الاصطناعي '+(e&&e.code==='timeout'?(API.asl?'تأخر أكثر من دقيقتين ونص':'تأخر أكثر من ٢٥ ثانية'):'ما اشتغل'+(e&&e.message?': '+esc(String(e.message).slice(0,120)):''))+')</div>'}}
   else b.innerHTML=ruleAnswer(q);
  }finally{chatBusy=false;$('chatLog').scrollTop=1e9}
 }
@@ -1088,6 +1162,8 @@ const ACT={
   if(same){S.cur=same;UP.newEv=false;S.ui=Object.assign({},UI0,{tab:'data'});save();render();toast('«'+nm+'» موجودة عندكم من قبل. فتحناها.');return}
   const kw=(($('nvKw')||{}).value||'').trim(),id='e'+Date.now().toString(36);S.events[id]=newEvent(nm,[nm],false);if(kw)S.events[id].profile.keywords=kw;S.cur=id;S.ui=Object.assign({},UI0,{tab:'data'});UP.newEv=false;save();render();startAgent()},
  agent:()=>startAgent(),
+ statSel:t=>{S.ui.stat=t.dataset.v;save();renderResults()},
+ statView:t=>{S.ui.statView=t.dataset.v;save();renderResults()},
  noPlace:()=>{DISC=null;startAgent(null,true)},
  pwRetry:()=>{const v=(($('pwRun')||{}).value||'').trim();if(!v){toast('اكتبوا كلمة المرور.');return}try{sessionStorage.setItem('ea-pw',v)}catch(e){}
   if(DISC){const pl=DISC.place,np=DISC.noPlace;DISC=null;startAgent(pl,np)}else if(SYNC){SYNC=null;doSync()}},

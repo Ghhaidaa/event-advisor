@@ -83,6 +83,11 @@ async function api(req, res, url) {
   if (p === '/api/test' && req.method === 'POST') {
     if (limited(req, 'test', 20, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.' });
     const b = await readBody(req);
+    if (b.source === 'asl') {
+      if (!ai.hasAsl()) return send(res, 200, { id: 'asl', status: 'not_configured', message: 'رابط خادم أصل (ASL_BASE_URL) غير مضاف.' });
+      try { const r = await ai.testAsl(); return send(res, 200, { id: 'asl', status: 'ok', message: r.message, testedAt: new Date().toISOString() }); }
+      catch (e) { return send(res, 200, { id: 'asl', status: 'error', message: e.message, testedAt: new Date().toISOString() }); }
+    }
     if (b.source === 'ai') {
       if (!ai.configured()) return send(res, 200, { id: 'ai', status: 'not_configured', message: 'المفتاح غير مضاف في إعدادات الخادم.' });
       try { const r = await ai.test(); return send(res, 200, { id: 'ai', status: 'ok', message: r.message, testedAt: new Date().toISOString() }); }
@@ -110,7 +115,7 @@ async function api(req, res, url) {
     if (!ai.configured()) return send(res, 503, { error: 'الذكاء الاصطناعي غير مفعّل في الخادم.', code: 'not_configured' });
     if (limited(req, 'ai', 40, 60000)) return send(res, 429, { error: 'طلبات كثيرة، انتظروا دقيقة.', code: 'rate_limited' });
     const b = await readBody(req, 2 * 1024 * 1024);
-    try { return send(res, 200, await ai.complete(b.messages || b.prompt, { maxTokens: b.maxTokens, system: b.system })); }
+    try { return send(res, 200, await ai.complete(b.messages || b.prompt, { maxTokens: b.maxTokens, system: b.system, purpose: b.purpose === 'chat' ? 'chat' : null })); }
     catch (e) { return send(res, e.status === 429 ? 429 : 502, { error: e.message, code: e.code }); }
   }
   return send(res, 404, { error: 'مسار غير موجود.' });

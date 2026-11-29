@@ -8,6 +8,6 @@
   "scripts": {
     "start": "node server.js",
     "check": "node scripts/check-sources.js",
-    "test": "node test/run.js"
+    "test": "node test/run.js && node test/stats.js"
   }
 }
